@@ -410,7 +410,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v50</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v51</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -1350,8 +1350,10 @@ if (isSet(CFG.WEBCHAT_CONFIG_URL) && typeof initWebchat === 'function') {
     sessionId: 'web-' + Date.now(),
     settings: {
       colors: { primaryColor: '#FF6418' },   // v20: naranja Belltech
-      layout: { title: ((window.BT_MARCA || {}).asistente || 'Sofía') + ' · ' + ((window.BT_MARCA || {}).banco || 'Banco & Seguros Belltech') },   // v45: título del chat con la marca de la planilla (si el webchat lo admite)
-      behavior: { enableTypingIndicator: true, enableSTT: true },
+      layout: { title: ((window.BT_MARCA || {}).asistente || 'Eleonora') + ' · ' + ((window.BT_MARCA || {}).banco || 'Banco & Seguros Belltech'),   // v45: título del chat con la marca de la planilla
+        botAvatarName: (window.BT_MARCA || {}).asistente || 'Eleonora' },   // v51: nombre arriba de cada mensaje (antes "Sofía", fijo en el endpoint)
+      behavior: { enableTypingIndicator: true, enableSTT: true,
+        AIAgentNoticeText: 'Estás conversando con ' + ((window.BT_MARCA || {}).asistente || 'Eleonora') + ', la asistente virtual con IA de ' + ((window.BT_MARCA || {}).banco || 'Banco & Seguros Belltech') + '.' },   // v51
       homeScreen: { enabled: false },
       widgetSettings: { disableToggleButton: true },
       startBehavior: { startBehavior: 'injection', getStartedPayload: 'Hola', getStartedText: 'Hola', getStartedData: authData }
