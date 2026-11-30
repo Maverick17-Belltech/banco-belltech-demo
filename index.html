@@ -410,7 +410,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v49</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v50</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -1313,9 +1313,17 @@ function mostrarVolverLlamada(){
     document.body.appendChild(b);
   }
 }
-function volverALaLlamada(){
+async function volverALaLlamada(){
   const b = document.getElementById('volverLlamada'); if (b) b.remove();
-  try { document.getElementById('fabCallBtn').click(); } catch (_) {}
+  // v50: si el alta se hizo en el chat y la sesión todavía no está activa, se entra como el cliente nuevo ANTES de llamar
+  //      (así la llamada sale con userId "cli-<DNI>" y Sofía lo reconoce). Además se cierra el chat.
+  try { if (window._ultimoAlta && !(session && session.dni === String(window._ultimoAlta.dni))) await entrarComoCliente(window._ultimoAlta); } catch (_) {}
+  cerrarChatParaLlamar();
+  setTimeout(() => { try { document.getElementById('fabCallBtn').click(); } catch (_) {} }, 400);
+}
+function cerrarChatParaLlamar(){
+  try { if (webchat && webchat.close) webchat.close(); } catch (_) {}
+  try { const w = window.cognigyWebchat; if (w && w.close) w.close(); } catch (_) {}
 }
 
 window.addEventListener('message', ev => {
@@ -1380,7 +1388,7 @@ if (isSet(CFG.WEBCHAT_CONFIG_URL) && typeof initWebchat === 'function') {
         if (visible && typeof session !== 'undefined' && session) refrescarMiCuenta();
         const d = ev && ev.type === 'webchat/incoming-message' && ev.payload && ev.payload.data;
         if (d && d.validarIdentidad === true && d.token) abrirIdentidad(d.token, d.nombre);   // v21
-        if (d && d.altaOk === true && d.cliente) entrarComoCliente(d.cliente);                // v22
+        if (d && d.altaOk === true && d.cliente) { window._ultimoAlta = d.cliente; entrarComoCliente(d.cliente); }   // v22 · v50: se guarda para volver a la llamada
         if (d && d.actualizarCuenta === true) refrescarMiCuenta();                            // v22
         if (d && d.seguirEventos) { seguirGuardar(d.seguirEventos); _verApi = _verApi || null; }   // v26
         // v41: si Sofía mandó una encuesta (token), se muestra antes de cerrar; el chat se cierra al enviarla u omitirla
@@ -1529,6 +1537,7 @@ $('sofiaForm').addEventListener('submit', ev => {
     if (active || !window.initWebRTCWidget || !VOICE) return;
     active = true; window.enLlamada = true;   // v28
     try { const w = window.cognigyWebchat; if (w && w.isOpen && w.isOpen() && w.close) w.close(); } catch (_) {}
+    try { if (typeof cerrarChatParaLlamar === 'function') cerrarChatParaLlamar(); } catch (_) {}   // v50: el chat se cierra siempre al llamar
     fab.style.display = 'none';                                      // se minimiza el globito
     // si hay sesión de Banca Online, la llamada sale con userId "cli-<DNI>" (igual que el chat) y Cognigy reconoce al cliente desde el primer mensaje.
     // v12: sin sesión se manda SIEMPRE un userId anónimo nuevo, para que el widget no reutilice el "cli-<DNI>" de una llamada anterior.
