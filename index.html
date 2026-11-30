@@ -410,7 +410,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v48</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v49</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -1264,7 +1264,7 @@ function altaWebSeguir(uid){
   if (!_altaUid || !API) return;
   _altaPoll = setInterval(() => {
     if (document.hidden && !window.enLlamada) return;
-    apiGet({ accion: 'alta_pase', uid: _altaUid, _: Date.now() }).then(r => { if (r && r.ok && r.token && r.token !== _altaToken) altaWebAbrir(r.token); }).catch(() => {});
+    apiGet({ accion: 'alta_pase', uid: _altaUid, _: Date.now() }).then(r => { if (r && r.ok && r.token && r.token !== _altaToken) { if (r.via === 'chat') { _altaToken = r.token; window._paseChat = { token: r.token, resumen: r.resumen || '' }; } else altaWebAbrir(r.token); } }).catch(() => {});   // v49: pase al chat
   }, 3000);
 }
 function altaWebAbrir(token){
@@ -1286,6 +1286,38 @@ function altaWebCerrar(cancelar){
   if (cancelar) { try { document.getElementById('altaWebFrame').contentWindow.postMessage({ btAltaCancelar: true }, '*'); } catch (_) {} setTimeout(() => m.classList.remove('open'), 1500); return; }
   m.classList.remove('open');
 }
+/* ---------- v49: PASE DE LA LLAMADA AL CHAT ----------
+   En la llamada Sofía ofrece seguir el alta por el chat: crea un pase (API v6.49, via chat, con el resumen de la llamada) y corta.
+   Al cortarse la llamada, la página abre el chat y manda el resumen como mensaje del cliente; Sofía sigue con el formulario de alta.
+   Aparece el botón "Volver a la llamada" para retomar por teléfono (si ya terminó el alta, Sofía lo reconoce como cliente). */
+function paseChatAlCortar(uid){
+  const seguir = () => {
+    const p = window._paseChat; if (!p) return; window._paseChat = null;
+    mostrarVolverLlamada();
+    const asis = (window.BT_MARCA && window.BT_MARCA.asistente) || 'la asistente';   // el chat no pasa por marca.js
+    const texto = 'Vengo de la llamada con ' + asis + '.' + (p.resumen ? ' Resumen: ' + p.resumen + '.' : '') + ' Quiero seguir con mi alta: mostrame el formulario.';
+    hideTeaser(true);
+    whenReady(() => { omitirAvisoVolvio = true; try { abrirChat(); } catch (_) {} try { proc.mostrar(); } catch (_) {} try { webchat.sendMessage(texto, Object.assign({}, authData, { pase: { token: p.token } })); } catch (_) {} });
+  };
+  if (window._paseChat || !uid || !API) return setTimeout(seguir, 1500);
+  // última consulta por si Sofía cortó antes de que la página viera el pase
+  apiGet({ accion: 'alta_pase', uid, _: Date.now() }).then(r => { if (r && r.ok && r.token && r.via === 'chat') window._paseChat = { token: r.token, resumen: r.resumen || '' }; }).catch(() => {}).then(() => setTimeout(seguir, 1500));
+}
+function mostrarVolverLlamada(){
+  let b = document.getElementById('volverLlamada');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'volverLlamada';
+    b.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483646;display:flex;align-items:center;gap:6px;background:#111C24;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:6px;border-top:3px solid #FF6418';
+    b.innerHTML = '<button type="button" class="btn" style="padding:11px 18px;font-size:14px" onclick="volverALaLlamada()">Volver a la llamada</button>' +
+      '<button type="button" aria-label="Cerrar" style="background:none;border:0;color:#fff;font-size:20px;cursor:pointer;padding:4px 10px" onclick="document.getElementById(\'volverLlamada\').remove()">×</button>';
+    document.body.appendChild(b);
+  }
+}
+function volverALaLlamada(){
+  const b = document.getElementById('volverLlamada'); if (b) b.remove();
+  try { document.getElementById('fabCallBtn').click(); } catch (_) {}
+}
+
 window.addEventListener('message', ev => {
   const d = ev.data || {};
   if (!d.btAlta) return;
@@ -1508,7 +1540,8 @@ $('sofiaForm').addEventListener('submit', ev => {
     let ending = false, vozIni = 0;
     const done = () => {
       if (ending) return; ending = true; setTimeout(backToSofia, 4000);   // deja ver el final 4 s
-      altaWebSeguir(null);   // v47
+      const uidFin = _altaUid; altaWebSeguir(null);   // v47
+      paseChatAlCortar(uidFin);   // v49: si Sofía pasó la conversación al chat, se abre el chat con el resumen
       // v41: duración de la llamada para el reporte (solo si Sofía dejó una encuesta en esta llamada; la API la busca por DNI)
       const API_V = (window.DEMO_CONFIG || {}).BYS_API_URL, dni = typeof session !== 'undefined' && session && session.dni;
       if (vozIni && API_V && dni) { const ini = vozIni, dur = Math.round((Date.now() - vozIni) / 1000);
