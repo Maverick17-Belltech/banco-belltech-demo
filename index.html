@@ -410,7 +410,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v45</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v46</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -624,6 +624,28 @@
   <button class="sofia-mini" id="sofiaMini" onclick="showTeaser()"><span class="sofia-ava">S</span>¿Te ayudo?</button>
 </div>
 
+<script>
+/* v46: la sesión guardada se muestra YA (antes de bajar los widgets de Cognigy, que tardan varios segundos).
+   Antes se veía "Hacete cliente / Banca Online" hasta que terminaba de cargar la página. activarSesion() hace el resto después. */
+(function(){
+  try {
+    var s = JSON.parse(localStorage.getItem('bt_session') || 'null');
+    if (!s || !s.nombre) return;
+    var g = function(id){ return document.getElementById(id); }, first = String(s.nombre).split(' ')[0];
+    if (g('loginPanel')) g('loginPanel').style.display = 'none';
+    if (g('welcomePanel')) g('welcomePanel').style.display = 'block';
+    if (g('wName')) g('wName').textContent = s.nombre;
+    if (g('btnBanca')) g('btnBanca').style.display = 'none';
+    if (g('btnAlta')) g('btnAlta').style.display = 'none';
+    if (g('userPill')) g('userPill').style.display = 'flex';
+    if (g('upName')) g('upName').textContent = first;
+    if (g('upAva')) g('upAva').textContent = String(s.nombre).split(' ').map(function(x){ return x[0]; }).join('').slice(0, 2);
+    if (g('micuenta')) g('micuenta').style.display = 'block';
+    if (g('mcSub')) g('mcSub').textContent = 'Hola, ' + first + '.';
+    if (g('sofiaGreet')) g('sofiaGreet').textContent = '¡Hola ' + first + '! Ya te reconocí. ¿En qué te ayudo hoy?';
+  } catch (e) {}
+})();
+</script>
 <script src="config.js"></script>
 <script src="https://github.com/Cognigy/Webchat/releases/latest/download/webchat.js"></script>
 <script>
