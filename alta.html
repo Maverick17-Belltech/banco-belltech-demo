@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hacete cliente | Banco & Seguros Belltech</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&family=Carlito:wght@400;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="marca.js"></script>
+<style>
+  :root{--brand:#111C24;--accent:#FF6418;--bg:#F2F2F2;--ink:#111C24;--muted:#555;--ok:#0E8A5F;--err:#C0392B}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Calibri,Carlito,"Open Sans",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--brand);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
+  body.embed header{display:none} body.embed main{margin:0 auto} body.embed{background:#fff}
+  main{max-width:640px;margin:24px auto;padding:0 16px}
+  .card{background:#fff;border-top:3px solid var(--accent);padding:22px;box-shadow:0 10px 30px rgba(17,28,36,.10)}
+  body.embed .card{box-shadow:none}
+  h1{font:800 22px "Open Sans",Arial,sans-serif;margin:0 0 6px}
+  p.sub{color:var(--muted);margin:0 0 14px;font-size:15px}
+  .steps{display:flex;margin:6px 0 16px;border-top:1px solid #eee}
+  .steps div{flex:1;padding:10px 0 0;font:700 12px "Open Sans",Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#aaa}
+  .steps div.on{color:var(--brand);box-shadow:inset 0 3px 0 var(--accent)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid .full{grid-column:1/-1}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}}
+  label{display:block;font:700 13px "Open Sans",Arial,sans-serif;margin:0 0 5px}
+  input,select{width:100%;padding:12px;font:inherit;font-size:16px;border:1px solid #cfd3d6;background:#fff;border-radius:0}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .chk{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;margin:6px 0}
+  .chk input{width:auto;margin-top:3px}
+  fieldset{border:1px solid #e3e3e3;padding:10px 12px;margin:0}
+  legend{font:700 13px "Open Sans",Arial,sans-serif;padding:0 4px}
+  .row{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  button{flex:1;min-width:150px;border:0;font-family:"Open Sans",Arial,sans-serif;padding:14px;font-size:15.5px;font-weight:700;cursor:pointer}
+  .ok{background:var(--accent);color:#fff}.ok:hover{background:#e5560f}
+  .no{background:#fff;color:var(--brand);box-shadow:inset 0 0 0 1.5px var(--brand)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .msg{padding:14px;margin-top:10px;font-size:15px}
+  .msg:empty{display:none}
+  .msg.good{background:#E6F6EF;color:var(--ok)} .msg.bad{background:#FBEAEA;color:var(--err)} .msg.info{background:#EEF0FF;color:var(--brand)}
+  .stage{position:relative;background:#111C24;aspect-ratio:4/3;overflow:hidden}
+  .stage video,.stage canvas{width:100%;height:100%;object-fit:cover;display:block}
+  .stage video.selfie{transform:scaleX(-1)}
+  [hidden]{display:none!important}
+  .guide{position:absolute;inset:12% 18%;border:3px dashed rgba(255,255,255,.7);pointer-events:none}
+  .guide.oval{inset:8% 26%;border-radius:50%}
+  .hint{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;background:rgba(17,28,36,.75);color:#fff;font:700 15px "Open Sans",Arial,sans-serif}
+  .badge{display:inline-block;margin-top:8px;font:700 11px "Open Sans",Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;background:#FFF1E8;color:var(--accent)}
+  .res{padding:18px;background:var(--bg);border-left:3px solid var(--accent)}
+  .res b{font:800 20px "Open Sans",Arial,sans-serif;display:block;margin-bottom:6px}
+  small.note{display:block;color:var(--muted);margin-top:14px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header><img src="assets/logo_blanco.png" alt="Belltech" style="height:28px;display:block"><span style="display:flex;align-items:center;gap:8px;font:600 12px 'Open Sans',Arial;color:rgba(255,255,255,.6);border-left:1px solid rgba(255,255,255,.25);padding-left:10px">powered by <img src="assets/nice.png" alt="NiCE" style="height:14px"></span></header>
+<main>
+  <div class="card" id="card"><h1>Hacete cliente</h1><p class="sub">Cargando…</p></div>
+  <small class="note">Banco &amp; Seguros Belltech · Demo de Belltech powered by NiCE. Entidad ficticia: no ingreses datos reales. Las fotos se procesan solo en tu navegador y no se guardan. <span style="opacity:.7">alta v1</span></small>
+</main>
+<script>
+// alta v1 – alta de cliente pedida desde una LLAMADA con Sofía (API v6.47, hoja AltasWeb).
+// Se abre dentro de la página durante la llamada (?embed=1, ventana de index.html) o desde el link del mail.
+// Paso 1 datos → paso 2 validación de identidad (foto del DNI + selfie con prueba de vida, face-api en el navegador; sin guardar
+// imágenes) → paso 3 resultado. Cancelar, X, Escape o 5 minutos sin actividad = se cancela y Sofía se entera (evento alta_web).
+const API = (window.DEMO_CONFIG || {}).BYS_API_URL;
+const qs = new URLSearchParams(location.search);
+const token = qs.get('t') || '';
+const EMBED = qs.get('embed') === '1';
+if (EMBED) document.body.classList.add('embed');
+const $ = id => document.getElementById(id);
+const card = $('card');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const post = b => fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ t: token }, b)) }).then(r => r.json());
+const avisarPadre = m => { try { if (window.parent && window.parent !== window) window.parent.postMessage(Object.assign({ btAlta: true }, m), '*'); } catch (_) {} };
+let cerrada = false, ultima = Date.now(), vigia = null, datos = null, ocupado = false;
+const volver = () => EMBED ? 'Sofía ya se enteró y te lo confirma en la llamada.' : 'Volvé al teléfono: Sofía ya se enteró y te lo confirma en la llamada.';
+
+function fin(clase, html, aviso) {
+  cerrada = true; clearInterval(vigia); idvFrenar();
+  card.innerHTML = '<h1>Hacete cliente</h1><div class="msg ' + clase + '">' + html + '</div>' + (EMBED ? '<div class="row"><button class="no" type="button" onclick="avisarPadre({cerrar:true})">Cerrar</button></div>' : '');
+  if (aviso) avisarPadre(aviso);
+}
+async function cancelar(motivo) {
+  if (cerrada || ocupado) return;
+  ocupado = true;
+  try { await post({ accion: 'alta_web_cancelar', motivo: motivo || 'la persona canceló el alta' }); } catch (_) {}
+  ocupado = false;
+  fin('info', '<b>Cancelaste el alta.</b><br>No se creó nada. ' + (/inactividad/.test(motivo || '') ? 'Pasaron 5 minutos sin actividad. ' : '') + 'Si querés, retomala con Sofía cuando quieras.', { estado: 'cancelada' });
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cancelar('la persona cerró la ventana del alta'); });
+window.addEventListener('message', ev => { if (ev.data && ev.data.btAltaCancelar) cancelar('la persona cerró la ventana del alta'); });   // X de la ventana en la página
+['pointerdown', 'keydown', 'change', 'input'].forEach(t => document.addEventListener(t, () => { ultima = Date.now(); }, true));
+function vigilar() {
+  clearInterval(vigia);
+  vigia = setInterval(() => { if (!cerrada && Date.now() - ultima >= 5 * 60 * 1000) cancelar('se canceló sola por inactividad (5 minutos)'); }, 5000);
+}
+function pasos(n) { return '<div class="steps">' + ['1 · Tus datos', '2 · Identidad', '3 · Listo'].map((t, i) => '<div class="' + (i === n - 1 ? 'on' : '') + '">' + t + '</div>').join('') + '</div>'; }
+
+// ---------- Paso 1: datos ----------
+function formulario(nombre, err) {
+  const d = datos || {};
+  const v = k => esc(d[k] || '');
+  const sel = (k, op) => op.map(o => '<option value="' + o[0] + '"' + (String(d[k] || op[0][0]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('');
+  card.innerHTML = '<h1>Hacete cliente' + (nombre ? ', ' + esc(nombre) : '') + '</h1>' + pasos(1) +
+    '<p class="sub">Completá tus datos. Después validamos tu identidad con una foto de tu DNI y una selfie.</p>' +
+    '<form id="f" novalidate><div class="grid">' +
+    '<div><label for="nombre">Nombre</label><input id="nombre" required autocomplete="given-name" value="' + v('nombre') + '"></div>' +
+    '<div><label for="apellido">Apellido</label><input id="apellido" required autocomplete="family-name" value="' + v('apellido') + '"></div>' +
+    '<div><label for="dni">DNI</label><input id="dni" required inputmode="numeric" maxlength="10" value="' + v('dni') + '"></div>' +
+    '<div><label for="fnac">Fecha de nacimiento</label><input id="fnac" type="date" required value="' + v('fnac') + '"></div>' +
+    '<div><label for="email">Mail</label><input id="email" type="email" required autocomplete="email" value="' + v('email') + '"></div>' +
+    '<div><label for="tel">Celular</label><input id="tel" required inputmode="tel" value="' + v('tel') + '"></div>' +
+    '<div class="full"><label for="dom">Domicilio</label><input id="dom" required autocomplete="street-address" value="' + v('dom') + '"></div>' +
+    '<div><label for="sit">Situación laboral</label><select id="sit">' + sel('sit', [['Relación de dependencia', 'Relación de dependencia'], ['Monotributista', 'Monotributista'], ['Autónomo', 'Autónomo'], ['Jubilado', 'Jubilado/a'], ['Estudiante', 'Estudiante'], ['Otro', 'Otro']]) + '</select></div>' +
+    '<div><label for="ing">Ingresos mensuales ($)</label><input id="ing" inputmode="numeric" value="' + v('ing') + '"></div>' +
+    '<div><label for="cta">Cuenta</label><select id="cta">' + sel('cta', [['caja_ahorro', 'Caja de ahorro'], ['cuenta_corriente', 'Cuenta corriente']]) + '</select></div>' +
+    '<div><label for="mon">Moneda</label><select id="mon">' + sel('mon', [['ARS', 'Pesos'], ['USD', 'Dólares']]) + '</select></div>' +
+    '<div class="full"><label for="tar">Tarjeta de crédito</label><select id="tar">' + sel('tar', [['no', 'Por ahora no'], ['Clásica', 'Visa Clásica'], ['Gold', 'Visa Gold'], ['Platinum', 'Visa Platinum']]) + '</select></div>' +
+    '<fieldset class="full"><legend>Declaraciones juradas</legend>' +
+    '<label class="chk"><input type="checkbox" id="pep"' + (d.pep ? ' checked' : '') + '> Soy persona expuesta políticamente (PEP)</label>' +
+    '<label class="chk"><input type="checkbox" id="suj"' + (d.suj ? ' checked' : '') + '> Soy sujeto obligado ante la UIF</label>' +
+    '<label class="chk"><input type="checkbox" id="res"' + (d.res ? ' checked' : '') + '> Tengo residencia fiscal en otro país</label></fieldset>' +
+    '<label class="chk full"><input type="checkbox" id="tyc"' + (d.tyc ? ' checked' : '') + '> Acepto los términos y condiciones (entidad ficticia de demo)</label>' +
+    '</div><div class="msg bad" id="err">' + esc(err || '') + '</div>' +
+    '<div class="row"><button class="ok" type="submit" id="go">Continuar con la validación</button><button class="no" type="button" onclick="cancelar()">Cancelar</button></div></form>';
+  $('f').addEventListener('submit', continuar);
+}
+function leerForm() {
+  const g = id => ($(id).type === 'checkbox' ? $(id).checked : $(id).value.trim());
+  return { nombre: g('nombre'), apellido: g('apellido'), dni: g('dni').replace(/\D/g, ''), fnac: g('fnac'), email: g('email').toLowerCase(), tel: g('tel'),
+    dom: g('dom'), sit: g('sit'), ing: g('ing').replace(/\D/g, ''), cta: g('cta'), mon: g('mon'), tar: g('tar'), pep: g('pep'), suj: g('suj'), res: g('res'), tyc: g('tyc') };
+}
+const fechaApi = f => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+async function continuar(ev) {
+  ev.preventDefault();
+  if (ocupado) return;
+  datos = leerForm();
+  const e = $('err');
+  const falta = ['nombre', 'apellido', 'dni', 'fnac', 'email', 'tel', 'dom'].find(k => !datos[k]);
+  if (falta) { e.textContent = 'Completá todos los datos.'; return; }
+  if (datos.dni.length < 7 || datos.dni.length > 8) { e.textContent = 'El DNI tiene que tener 7 u 8 números.'; return; }
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(datos.email)) { e.textContent = 'Revisá el mail.'; return; }
+  if (!datos.tyc) { e.textContent = 'Para seguir tenés que aceptar los términos y condiciones.'; return; }
+  ocupado = true; $('go').disabled = true; e.className = 'msg info'; e.textContent = 'Revisando tus datos…';
+  let r = null; try { r = await post({ accion: 'alta_web_validar', dni: datos.dni, fecha_nacimiento: fechaApi(datos.fnac) }); } catch (_) {}
+  ocupado = false;
+  if (r && r.ok) return identidad();
+  if (r && r.resultado === 'YA_EXISTE') return fin('info', '<b>Ya sos cliente.</b><br>Ese DNI ya tiene cuenta en el banco, así que no hace falta el alta. Si no recordás tu clave de Banca Online, pedile ayuda a Sofía. ' + volver(), { estado: 'ya_cliente' });
+  if (r && r.resultado === 'NO_PENDIENTE') return estadoFinal(r.estado);
+  $('go').disabled = false; e.className = 'msg bad';
+  e.textContent = !r ? 'No pudimos revisar tus datos. Probá de nuevo.' : r.resultado === 'MENOR_DE_EDAD' ? 'Para abrir una cuenta tenés que ser mayor de 18 años.' : r.resultado === 'FECHA_INVALIDA' ? 'Revisá la fecha de nacimiento.' : r.resultado === 'DNI_INVALIDO' ? 'El DNI tiene que tener 7 u 8 números.' : 'No pudimos revisar tus datos (' + r.resultado + ').';
+}
+
+// ---------- Paso 2: identidad (foto del DNI + selfie), igual que la validación del chat (index.html v21) ----------
+const FACEAPI_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js';
+const FACEAPI_MODELS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/';
+const IDV = { stream: null, dniDesc: null, cara: false, vida: false, intentos: 0, demo: false, loop: null, fin: false, rechazos: 0 };
+let _faceapiListo = null, _idvCaliente = null;
+function cargarFaceApi() {
+  if (_faceapiListo) return _faceapiListo;
+  _faceapiListo = new Promise((ok, mal) => {
+    const tOut = setTimeout(() => mal(new Error('timeout')), 25000);
+    const sc = document.createElement('script'); sc.src = FACEAPI_URL;
+    sc.onload = async () => {
+      try {
+        await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(FACEAPI_MODELS), faceapi.nets.faceLandmark68Net.loadFromUri(FACEAPI_MODELS), faceapi.nets.faceRecognitionNet.loadFromUri(FACEAPI_MODELS)]);
+        clearTimeout(tOut); ok(window.faceapi); idvPrecalentar();
+      } catch (e) { clearTimeout(tOut); mal(e); }
+    };
+    sc.onerror = () => { clearTimeout(tOut); mal(new Error('no carga')); };
+    document.head.appendChild(sc);
+  });
+  return _faceapiListo;
+}
+const IDV_OPT = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 });
+function idvPrecalentar() {
+  if (_idvCaliente) return _idvCaliente;
+  const c = document.createElement('canvas'); c.width = 416; c.height = 416; c.getContext('2d').fillRect(0, 0, 8, 8);
+  _idvCaliente = faceapi.detectSingleFace(c, IDV_OPT()).withFaceLandmarks().withFaceDescriptor().catch(() => null);
+  return _idvCaliente;
+}
+const idvConLimite = (p, ms) => Promise.race([p, new Promise((_, mal) => setTimeout(() => mal(new Error('demora')), ms))]);
+function idvPasarADemo() { IDV.demo = true; if ($('idvDemo')) $('idvDemo').hidden = false; }
+function idvMsg(t, cls) { const m = $('idvMsg'); if (!m) return; m.textContent = t || ''; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+function idvHint(t) { if ($('idvHint')) $('idvHint').textContent = t; }
+function idvBotones(lista) {
+  const a = $('idvActs'); if (!a) return;
+  lista = lista.concat([{ t: 'Cancelar', alt: true, f: () => cancelar('la persona canceló la validación de identidad') }]);
+  a.innerHTML = ''; lista.forEach(b => { const x = document.createElement('button'); x.type = 'button'; x.className = b.alt ? 'no' : 'ok'; x.textContent = b.t; x.onclick = b.f; a.appendChild(x); });
+}
+function idvFrenar() { clearInterval(IDV.loop); IDV.loop = null; if (IDV.stream) { IDV.stream.getTracks().forEach(t => t.stop()); IDV.stream = null; } }
+async function idvCamara(modo) {
+  idvFrenar();
+  const v = $('idvVideo'); v.hidden = false; $('idvPrev').hidden = true; v.classList.toggle('selfie', modo === 'user');
+  IDV.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: modo, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+  v.srcObject = IDV.stream; await v.play().catch(() => {});
+}
+function idvFoto(src) {
+  const c = $('idvPrev'), w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
+  c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h); $('idvVideo').hidden = true; c.hidden = false; return c;
+}
+async function identidad() {
+  Object.assign(IDV, { dniDesc: null, cara: false, vida: false, intentos: 0, fin: false });
+  card.innerHTML = '<h1>Validá tu identidad, ' + esc(datos.nombre) + '</h1>' + pasos(2) +
+    '<div class="stage"><video id="idvVideo" playsinline muted autoplay></video><canvas id="idvPrev" hidden></canvas><div class="guide" id="idvGuide"></div><div class="hint" id="idvHint">Preparando la cámara…</div></div>' +
+    '<div class="msg" id="idvMsg"></div><div class="row" id="idvActs"></div><input type="file" id="idvFile" accept="image/*" hidden>' +
+    '<span class="badge" id="idvDemo"' + (IDV.demo ? '' : ' hidden') + '>Validación simulada (modo demo)</span>';
+  $('idvFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (!f) return; const img = new Image(); img.onload = () => idvSacarDni(img); img.src = URL.createObjectURL(f); e.target.value = ''; });
+  idvMsg('Cargando el validador…'); idvBotones([]);
+  if (!IDV.demo) {
+    try { await cargarFaceApi(); idvMsg('Preparando el validador (la primera vez tarda unos segundos)…'); await idvConLimite(idvPrecalentar(), 40000); }
+    catch (e) { idvPasarADemo(); }
+  }
+  if (!cerrada) idvPasoDni();
+}
+async function idvPasoDni() {
+  $('idvGuide').className = 'guide'; idvHint('Poné el frente de tu DNI dentro del recuadro');
+  idvMsg('Usá buena luz y que se vea entera la foto del DNI.');
+  try { await idvCamara('environment'); } catch (e) { idvHint('No pudimos usar la cámara'); idvMsg('Podés subir una foto del frente de tu DNI.', 'bad'); }
+  idvBotones([{ t: 'Sacar la foto', f: () => idvSacarDni($('idvVideo')) }, { t: 'Subir una foto', alt: true, f: () => $('idvFile').click() }]);
+}
+async function idvSacarDni(src) {
+  const c = idvFoto(src); idvFrenar(); IDV.intentos++;
+  if (IDV.demo) { IDV.cara = true; idvMsg('Foto del DNI recibida.', 'good'); return setTimeout(idvPasoSelfie, 900); }
+  idvMsg('Buscando la cara en el DNI…');
+  let r = null;
+  try { r = await idvConLimite(faceapi.detectSingleFace(c, IDV_OPT()).withFaceLandmarks().withFaceDescriptor(), 20000); }
+  catch (e) { idvPasarADemo(); IDV.cara = true; idvMsg('Foto del DNI recibida.', 'good'); return setTimeout(idvPasoSelfie, 900); }
+  if (!r) {
+    idvMsg('No encontramos la foto de la cara en el DNI. Probá de nuevo más cerca y sin reflejos.', 'bad');
+    if (IDV.intentos >= 3) return idvTerminar('rechazada', 0, 'no se detectó la cara en el DNI');
+    return idvBotones([{ t: 'Intentar de nuevo', f: idvPasoDni }, { t: 'Subir una foto', alt: true, f: () => $('idvFile').click() }]);
+  }
+  IDV.dniDesc = r.descriptor; IDV.cara = true; idvMsg('¡Listo! Ahora la selfie.', 'good'); setTimeout(idvPasoSelfie, 900);
+}
+async function idvPasoSelfie() {
+  if (cerrada) return;
+  $('idvGuide').className = 'guide oval'; idvBotones([]); idvHint('Mirá a la cámara');
+  idvMsg('Vamos a pedirte que gires la cabeza para comprobar que sos vos (prueba de vida).');
+  try { await idvCamara('user'); } catch (e) { return idvTerminar('rechazada', 0, 'no se pudo usar la cámara para la selfie'); }
+  const v = $('idvVideo');
+  if (IDV.demo) {
+    const p = ['Girá la cabeza hacia un lado', 'Ahora hacia el otro lado', 'Mirá de frente']; let i = 0; idvHint(p[0]);
+    IDV.loop = setInterval(() => { i++; if (i < p.length) idvHint(p[i]); else { clearInterval(IDV.loop); IDV.vida = true; idvFoto(v); idvFrenar(); idvTerminar('aprobada', 0, ''); } }, 2200);
+    return;
+  }
+  const opt = IDV_OPT(); let izq = false, der = false, frente = 0, oc = false; const t0 = Date.now();
+  idvHint('Girá la cabeza despacio hacia un lado y después hacia el otro');
+  IDV.loop = setInterval(async () => {
+    if (oc) return; oc = true;
+    try {
+      if (Date.now() - t0 > 30000) { idvFrenar(); return idvTerminar('rechazada', 0, 'no se completó la prueba de vida'); }
+      const r = await idvConLimite(faceapi.detectSingleFace(v, opt).withFaceLandmarks(), 8000).catch(() => null);
+      if (!r) { idvHint('No te vemos: acercate y mirá a la cámara'); return; }
+      const lm = r.landmarks, oi = lm.getLeftEye(), od = lm.getRightEye(), nariz = lm.getNose()[3];
+      const cx = a => a.reduce((s, q) => s + q.x, 0) / a.length;
+      const mitad = (cx(oi) + cx(od)) / 2, dist = Math.abs(cx(od) - cx(oi)) || 1, giro = (nariz.x - mitad) / dist;
+      if (giro < -0.18) izq = true; if (giro > 0.18) der = true;
+      if (!(izq && der)) { idvHint(izq || der ? 'Bien. Ahora hacia el otro lado' : 'Girá la cabeza despacio hacia un lado'); return; }
+      if (Math.abs(giro) < 0.08) frente++; else { frente = 0; idvHint('¡Bien! Ahora mirá de frente'); return; }
+      if (frente < 2) return;
+      clearInterval(IDV.loop); IDV.vida = true; idvHint('Comparando con tu DNI…');
+      const c = idvFoto(v); idvFrenar();
+      const s = await idvConLimite(faceapi.detectSingleFace(c, IDV_OPT()).withFaceLandmarks().withFaceDescriptor(), 20000).catch(() => null);
+      if (!s) return idvTerminar('rechazada', 0, 'no se pudo leer la selfie');
+      const d = faceapi.euclideanDistance(IDV.dniDesc, s.descriptor);
+      const sim = Math.max(0, Math.min(99, Math.round(100 - d * 25)));
+      idvTerminar(d < 0.6 ? 'aprobada' : 'rechazada', sim, d < 0.6 ? '' : 'la cara del DNI no coincide con la selfie');
+    } catch (e) { } finally { oc = false; }
+  }, 250);
+}
+async function idvTerminar(resultado, similitud, motivo) {
+  if (IDV.fin || cerrada) return; IDV.fin = true; idvFrenar();
+  if (resultado !== 'aprobada') {
+    IDV.rechazos++;
+    try { await post({ accion: 'alta_web_enviar', dni: datos.dni, fecha_nacimiento: fechaApi(datos.fnac), identidad: { resultado: 'rechazada', motivo } }); } catch (_) {}
+    card.innerHTML = '<h1>Validá tu identidad</h1>' + pasos(2) + '<div class="msg bad"><b>No pudimos validar tu identidad.</b><br>' + esc(motivo || '') + '.</div>' +
+      '<div class="row">' + (IDV.rechazos < 3 ? '<button class="ok" type="button" onclick="identidad()">Intentar de nuevo</button>' : '') + '<button class="no" type="button" onclick="cancelar(\'no se pudo validar la identidad\')">Cancelar</button></div>';
+    if (IDV.rechazos >= 3) cancelar('no se pudo validar la identidad (3 intentos)');
+    return;
+  }
+  card.innerHTML = '<h1>Biometría exitosa</h1>' + pasos(3) + '<div class="msg info">' + (similitud ? 'Coincidencia DNI y selfie: ' + similitud + ' %. ' : '') + 'Prueba de vida superada. Estamos creando tu cuenta…</div>';
+  ocupado = true;
+  let r = null;
+  try {
+    r = await post({ accion: 'alta_web_enviar', nombre: datos.nombre, apellido: datos.apellido, dni: datos.dni, fecha_nacimiento: fechaApi(datos.fnac), email: datos.email,
+      telefono: datos.tel, domicilio: datos.dom, situacion_laboral: datos.sit, ingresos: datos.ing, tipo_cuenta: datos.cta, moneda: datos.mon, tarjeta: datos.tar,
+      pep: datos.pep ? 'si' : 'no', sujeto_obligado: datos.suj ? 'si' : 'no', residencia_fiscal: datos.res ? 'si' : 'no',
+      identidad: { resultado: 'aprobada', similitud: similitud || '', vida: IDV.vida ? 'si' : 'no', cara: IDV.cara ? 'si' : 'no', modo: IDV.demo ? 'demo' : 'real', intentos: IDV.intentos } });
+  } catch (_) {}
+  ocupado = false;
+  if (r && r.ok) {
+    const c = r.cuenta || {}, t = r.tarjeta;
+    const nomCta = { caja_ahorro: 'Caja de ahorro', cuenta_corriente: 'Cuenta corriente' }[c.tipo] || 'Cuenta';
+    return fin('good', '<b>¡' + esc(datos.nombre) + ', ya sos cliente!</b><br>' + nomCta + (c.moneda === 'USD' ? ' en dólares' : ' en pesos') + ' ' + esc(c.numero || '') + (c.alias ? ' · alias ' + esc(c.alias) : '') +
+      (t ? '<br>Tarjeta Visa ' + esc(t.nivel) + ' terminada en ' + esc(t.ultimos_4) : '') + '<br>Te mandamos un mail a ' + esc(datos.email) + ' con todo para entrar a Banca Online. ' + volver(),
+      { estado: 'completada', cliente: r.cliente });
+  }
+  if (r && r.resultado === 'YA_EXISTE') return fin('info', '<b>Ya sos cliente.</b><br>Ese DNI ya tiene cuenta en el banco. ' + volver(), { estado: 'ya_cliente' });
+  if (r && r.resultado === 'NO_PENDIENTE') return estadoFinal(r.estado);
+  card.innerHTML = '<h1>Hacete cliente</h1>' + pasos(3) + '<div class="msg bad">No pudimos terminar el alta' + (r && r.resultado ? ' (' + esc(r.resultado) + ')' : '') + '. Probá de nuevo.</div>' +
+    '<div class="row"><button class="ok" type="button" onclick="formulario()">Revisar mis datos</button><button class="no" type="button" onclick="cancelar()">Cancelar</button></div>';
+}
+function estadoFinal(estado) {
+  const t = { completada: 'Este alta ya se completó. Ya podés ingresar a Banca Online.', cancelada: 'Este alta se canceló. Si querés, pedile a Sofía un link nuevo.',
+    vencida: 'El link venció. Pedile a Sofía uno nuevo.', reemplazada: 'Este link fue reemplazado por uno más nuevo. Usá el último que te mandamos.',
+    ya_cliente: 'Ese DNI ya es cliente del banco. Si no recordás tu clave, pedile ayuda a Sofía.' }[estado] || 'Este link ya no está disponible.';
+  fin('info', t);
+}
+
+// ---------- Inicio ----------
+(async () => {
+  if (!API || !token) return fin('bad', 'El link no es válido.');
+  let r = null; try { r = await post({ accion: 'alta_web_estado' }); } catch (_) {}
+  if (!r || !r.ok) return fin('bad', r && r.resultado === 'TOKEN_INVALIDO' ? 'El link no es válido.' : 'No pudimos cargar el alta. Probá de nuevo en unos segundos.');
+  if (r.estado !== 'pendiente') return estadoFinal(r.estado);
+  datos = { nombre: r.nombre || '' };
+  formulario(r.nombre || '');
+  vigilar();
+  cargarFaceApi().catch(() => {});   // se va cargando el validador mientras completa los datos
+})();
+</script>
+</body>
+</html>
