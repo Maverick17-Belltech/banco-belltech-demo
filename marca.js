@@ -1,4 +1,4 @@
-/* marca.js v2 – Demo Banco & Seguros (Belltech powered by NiCE)
+/* marca.js v3 – Demo Banco & Seguros (Belltech powered by NiCE)
    Toma el nombre de la asistente y del banco de la planilla (API v6.45+, GET accion=marca) y los reemplaza en la página:
    textos, atributos (placeholder, title, aria-label, alt) y el título de la pestaña, también en lo que se agrega después.
    No toca los widgets de Cognigy (chat y llamada): ahí los nombres los pone Cognigy.
@@ -6,19 +6,19 @@
        navegador o, si no hay, el nombre por defecto de este archivo (DEF, hoy Eleonora). Guarda el texto
        original de cada elemento, así si la planilla trae otro nombre lo cambia al instante, sin recargar la página.
        La página se oculta solo hasta aplicar los nombres (milisegundos), no hasta que responde la API.
+   v3: el reemplazo se hace MIENTRAS el navegador va armando la página (observador desde el <head>), no al final.
+       Antes se esperaba al evento DOMContentLoaded, que llega recién cuando terminan de bajar webchat.js y webRTCWidget.js
+       de GitHub (varios segundos): mientras tanto se veía "Sofía". Sin ocultar la página.
    Para usarlo: <script src="config.js"></script> y después <script src="marca.js"></script>, dentro del <head>. */
 (function () {
   // Nombre por defecto mientras llega la planilla (primera visita / incógnito). Si cambiás el nombre en la planilla para siempre, cambialo también acá.
   var DEF = { asistente: 'Eleonora', banco: 'Banco & Seguros Belltech', banco_corto: 'Banco & Seguros' };
   var KEY = 'bt_marca_v1', M = null;
-  var orig = new WeakMap(), hecho = new WeakMap(), origAtr = new WeakMap(), origTitulo = null, tituloHecho = null;
+  var orig = new WeakMap(), hecho = new WeakMap(), origAtr = new WeakMap();
   try { M = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
   if (!M || !M.asistente) M = { asistente: DEF.asistente, banco: DEF.banco, banco_corto: DEF.banco_corto };
   window.BT_MARCA = M;
-  var root = document.documentElement, oculto = true;
-  root.style.visibility = 'hidden';
-  setTimeout(mostrar, 1500);   // respaldo: nunca queda oculta más de 1,5 s
-  function mostrar() { if (oculto) { oculto = false; root.style.visibility = ''; } }
+  window.BT_MARCA_VER = 'v3';
 
   function cambiar(t) {
     if (!t) return t;
@@ -32,7 +32,7 @@
   function excluido(el) {
     for (var n = el; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentNode) {   // v2: body/html no cuentan (body puede tener la clase "no-webchat")
       var id = (n.id || '') + ' ' + (typeof n.className === 'string' ? n.className : '');
-      if (/webchat|webrtc|cognigy/i.test(id) || n.hasAttribute('data-cognigy-webchat-root') || /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.tagName)) return true;
+      if (/webchat|webrtc|cognigy/i.test(id) || n.hasAttribute('data-cognigy-webchat-root') || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/.test(n.tagName)) return true;
     }
     return false;
   }
@@ -59,12 +59,7 @@
       for (var c = n.firstChild; c; c = c.nextSibling) nodo(c);
     }
   }
-  function aplicar() {
-    if (!document.body) return;
-    if (tituloHecho !== document.title) origTitulo = document.title;
-    document.title = cambiar(origTitulo); tituloHecho = document.title;
-    nodo(document.body);
-  }
+  function aplicar() { nodo(document.documentElement); }   // v3: incluye <title> (sus textos pasan por nodo)
   var obs = new MutationObserver(function (ls) {
     ls.forEach(function (l) {
       if (l.type === 'characterData') nodo(l.target);
@@ -72,11 +67,12 @@
       else l.addedNodes.forEach(nodo);
     });
   });
-  function arrancar() {
-    aplicar();
-    mostrar();
-    obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATR });
-    var api = (window.DEMO_CONFIG || {}).BYS_API_URL;
+  // v3: observa desde ya (el script está en el <head>): cada parte que el navegador agrega se reemplaza antes de dibujarse
+  aplicar();
+  obs.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATR });
+  var api = (window.DEMO_CONFIG || {}).BYS_API_URL;
+  function consultar() {
+    api = (window.DEMO_CONFIG || {}).BYS_API_URL;   // config.js se carga después de este archivo
     if (!api) return;
     fetch(api + '?accion=marca&_=' + Date.now()).then(function (r) { return r.json(); }).then(function (r) {
       if (!r || !r.ok || !r.asistente) return;
@@ -85,10 +81,11 @@
       try { localStorage.setItem(KEY, JSON.stringify(nuevo)); } catch (e) {}
       var cambio = M.asistente !== nuevo.asistente || M.banco !== nuevo.banco || M.banco_corto !== nuevo.banco_corto;
       M = nuevo; window.BT_MARCA = M;
-      if (cambio) aplicar();   // v2: se reemplaza al instante desde el texto original (sin recargar)
+      if (cambio) aplicar();   // se reemplaza al instante desde el texto original (sin recargar)
       try { window.dispatchEvent(new CustomEvent('bt-marca', { detail: M })); } catch (e) {}
     }).catch(function () {});
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar); else arrancar();
+  // la consulta a la planilla espera a config.js (está más abajo en la página), sin esperar a los widgets de Cognigy
+  (function esperarConfig(n) { if ((window.DEMO_CONFIG || {}).BYS_API_URL || n > 100) consultar(); else setTimeout(function () { esperarConfig(n + 1); }, 50); })(0);
   window.BT_MARCA_TXT = cambiar;
 })();
