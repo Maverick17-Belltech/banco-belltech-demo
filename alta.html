@@ -56,9 +56,10 @@
 <header><img src="assets/logo_blanco.png" alt="Belltech" style="height:28px;display:block"><span style="display:flex;align-items:center;gap:8px;font:600 12px 'Open Sans',Arial;color:rgba(255,255,255,.6);border-left:1px solid rgba(255,255,255,.25);padding-left:10px">powered by <img src="assets/nice.png" alt="NiCE" style="height:14px"></span></header>
 <main>
   <div class="card" id="card"><h1>Hacete cliente</h1><p class="sub">Cargando…</p></div>
-  <small class="note">Banco &amp; Seguros Belltech · Demo de Belltech powered by NiCE. Entidad ficticia: no ingreses datos reales. Las fotos se procesan solo en tu navegador y no se guardan. <span style="opacity:.7">alta v1</span></small>
+  <small class="note">Banco &amp; Seguros Belltech · Demo de Belltech powered by NiCE. Entidad ficticia: no ingreses datos reales. Las fotos se procesan solo en tu navegador y no se guardan. <span style="opacity:.7">alta v2</span></small>
 </main>
 <script>
+// alta v2 – Cancelar responde al instante: deshabilita los botones y muestra "Cancelando…" mientras avisa a la API (antes no se veía nada y había que tocar varias veces).
 // alta v1 – alta de cliente pedida desde una LLAMADA con Sofía (API v6.47, hoja AltasWeb).
 // Se abre dentro de la página durante la llamada (?embed=1, ventana de index.html) o desde el link del mail.
 // Paso 1 datos → paso 2 validación de identidad (foto del DNI + selfie con prueba de vida, face-api en el navegador; sin guardar
@@ -73,7 +74,7 @@ const card = $('card');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const post = b => fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ t: token }, b)) }).then(r => r.json());
 const avisarPadre = m => { try { if (window.parent && window.parent !== window) window.parent.postMessage(Object.assign({ btAlta: true }, m), '*'); } catch (_) {} };
-let cerrada = false, ultima = Date.now(), vigia = null, datos = null, ocupado = false;
+let cerrada = false, ultima = Date.now(), vigia = null, datos = null, ocupado = false, cancelando = false;
 const volver = () => EMBED ? 'Sofía ya se enteró y te lo confirma en la llamada.' : 'Volvé al teléfono: Sofía ya se enteró y te lo confirma en la llamada.';
 
 function fin(clase, html, aviso) {
@@ -82,7 +83,10 @@ function fin(clase, html, aviso) {
   if (aviso) avisarPadre(aviso);
 }
 async function cancelar(motivo) {
-  if (cerrada || ocupado) return;
+  if (cerrada || cancelando) return;
+  cancelando = true; idvFrenar();
+  card.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  card.insertAdjacentHTML('beforeend', '<div class="msg info">Cancelando…</div>');
   ocupado = true;
   try { await post({ accion: 'alta_web_cancelar', motivo: motivo || 'la persona canceló el alta' }); } catch (_) {}
   ocupado = false;

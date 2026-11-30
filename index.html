@@ -410,7 +410,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v47</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v48</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -1293,7 +1293,7 @@ window.addEventListener('message', ev => {
   if (d.estado === 'completada') {
     try { if (d.cliente && typeof entrarComoCliente === 'function') entrarComoCliente(d.cliente); } catch (_) {}   // v22: entra sola como el cliente nuevo
     setTimeout(() => altaWebCerrar(false), 8000);
-  } else if (d.estado) setTimeout(() => altaWebCerrar(false), 6000);
+  } else if (d.estado) setTimeout(() => altaWebCerrar(false), 2500);   // v48: cancelada → se cierra enseguida
 });
 
 /* ---------- Webchat Cognigy ---------- */
