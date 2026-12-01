@@ -436,7 +436,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v54</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v55</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -492,7 +492,7 @@
   </div>
 </div></section>
 
-<div id="escModal" hidden role="dialog" aria-modal="true" aria-labelledby="escTit"><div class="box"><h4 id="escTit">Escanear factura</h4><p>Apuntá la cámara al código QR de la factura, o subí una foto o captura de la factura.</p><div id="escLector"></div><div id="escMsg"></div><div class="pie"><label>Subir foto de la factura<input type="file" accept="image/*" id="escArchivo"></label><button type="button" id="escCancelar" onclick="cancelarEscaner()">Cancelar</button></div></div></div>
+<div id="escModal" hidden role="dialog" aria-modal="true" aria-labelledby="escTit"><div class="box"><h4 id="escTit">Escanear factura</h4><p>Apuntá la cámara al código QR de la factura, o subí una foto o captura de pantalla de la factura (imagen, no PDF).</p><div id="escLector"></div><div id="escMsg"></div><div class="pie"><label>Subir foto de la factura<input type="file" accept="image/*" id="escArchivo"></label><button type="button" id="escCancelar" onclick="cancelarEscaner()">Cancelar</button></div></div></div>
 <div id="mapaModal" hidden role="dialog" aria-modal="true" aria-label="Seguimiento en el mapa"><div class="box"><div class="top"><b>Seguimiento en el mapa</b><button type="button" id="mapaCerrar" onclick="cerrarMapa()">Cerrar</button></div><iframe id="mapaFrame" title="Seguimiento en el mapa"></iframe></div></div>
 <div id="ctaModal" hidden role="dialog" aria-modal="true" aria-labelledby="ctaTit"><div class="box"><small id="ctaSub">Datos para recibir transferencias</small><h4 id="ctaTit"></h4><div id="ctaBody"></div><div class="pie"><button type="button" id="ctaCerrar" onclick="cerrarDatosCta()">Cerrar</button></div></div></div>
 <div id="mcToast" role="status"><span id="mcToastTxt">Sofía actualizó Mi cuenta</span><button type="button" id="mcToastVer" onclick="irAMiCuenta()">Ver en Mi cuenta</button><button type="button" class="x" aria-label="Cerrar" onclick="cerrarToast()">×</button></div>
@@ -940,7 +940,7 @@ async function renderFacturas(){
     const l = (r && r.ok && r.facturas) || [];
     const ask = (t) => 'askSofia(\'' + String(t).replace(/'/g, "\\'") + '\')';
     $('mcSrvBox').hidden = false;
-    $('mcSrv').innerHTML = l.length ? l.map(f => '<div class="row"><span>' + esc(f.empresa) + ' · ' + esc(f.rubro) + '<em>Vence el ' + esc(f.vencimiento) + ' · cliente ' + esc(f.cliente_nro) + '</em></span><span class="acciones"><b>' + pesos(f.monto).replace(/,00$/, '') + '</b><a class="lnk" href="factura.html?c=' + encodeURIComponent(f.codigo) + '" target="_blank" rel="noopener">Ver factura</a><button type="button" class="link lnk" onclick="' + ask('Quiero pagar la factura de ' + f.rubro + ' de ' + f.empresa) + '">Pagar con ' + esc((window.BT_MARCA || {}).asistente || 'Eleonora') + ' →</button></span></div>').join('')
+    $('mcSrv').innerHTML = l.length ? l.map(f => '<div class="row"><span>' + esc(f.empresa) + ' · ' + esc(f.rubro) + '<em>' + (f.debito_automatico ? 'Débito automático el ' : 'Vence el ') + esc(f.vencimiento) + ' · cliente ' + esc(f.cliente_nro) + '</em></span><span class="acciones"><b>' + pesos(f.monto).replace(/,00$/, '') + '</b><a class="lnk" href="factura.html?c=' + encodeURIComponent(f.codigo) + '" target="_blank" rel="noopener">Ver factura</a><button type="button" class="link lnk" onclick="' + ask('Quiero pagar la factura de ' + f.rubro + ' de ' + f.empresa) + '">Pagar con ' + esc((window.BT_MARCA || {}).asistente || 'Eleonora') + ' →</button></span></div>').join('')
       : '<p class="empty">No tenés facturas pendientes.</p>';
   } catch (e) { $('mcSrvBox').hidden = true; }
 }
@@ -968,7 +968,7 @@ async function cancelarEscaner(motivo){
 async function procesarCodigo(txt){
   if (ESC.ocupado || !ESC.abierto) return; ESC.ocupado = true; escActividad(); escMsg('Leyendo la factura…');
   try {
-    const f = await apiGet({ accion: 'factura', c: String(txt || '').trim() });
+    const f = await apiGet({ accion: 'factura', cod: String(txt || '').trim() });   // v55: "c" está reservado en Apps Script
     if (!f || !f.ok) { escMsg('Ese código no es de una factura que se pueda pagar acá. Probá de nuevo.', true); ESC.ocupado = false; return; }
     if (f.estado === 'pagada') { escMsg('Esta factura de ' + esc(f.empresa) + ' ya está pagada' + (f.referencia ? ' (operación ' + esc(f.referencia) + ')' : '') + '.', true); ESC.ocupado = false; return; }
     escMsg('Factura de ' + esc(f.empresa) + ' leída.');

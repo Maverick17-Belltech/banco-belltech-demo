@@ -33,10 +33,11 @@
 <body>
 <main>
   <div id="cont" class="msg">Cargando la factura…</div>
-  <p class="note">Factura ficticia de demostración (empresa, datos y montos inventados). Escaneá el código QR desde Mi cuenta → Servicios a pagar → Escanear factura. <span style="opacity:.7">factura v1</span></p>
+  <p class="note">Factura ficticia de demostración (empresa, datos y montos inventados). Escaneá el código QR desde Mi cuenta → Servicios a pagar → Escanear factura. <span style="opacity:.7">factura v2</span></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
+// factura v2: la API se consulta con cod= (en Apps Script "c" está reservado y la llamada fallaba).
 // factura v1 (API v6.53) – factura de servicio de demo con su código QR (GET factura&c=CODIGO, sin datos del cliente).
 const API = (window.DEMO_CONFIG || {}).BYS_API_URL, cod = new URLSearchParams(location.search).get('c') || '';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -44,11 +45,12 @@ const pesos = n => '$ ' + Number(n || 0).toFixed(2).replace('.', ',').replace(/\
 (async () => {
   const c = document.getElementById('cont');
   try {
-    const f = await fetch(API + '?accion=factura&c=' + encodeURIComponent(cod)).then(r => r.json());
+    const f = await fetch(API + '?accion=factura&cod=' + encodeURIComponent(cod)).then(r => r.json());
     if (!f || !f.ok) { c.textContent = 'No encontramos esta factura.'; return; }
     c.className = 'fac';
     c.innerHTML = '<div class="emp"><div><b>' + esc(f.empresa) + '</b><span>Servicio de ' + esc(f.rubro) + ' · Factura ' + esc(f.id) + '</span></div><span class="tag">' + esc(f.periodo) + '</span></div>' +
       (f.estado === 'pagada' ? '<div class="sello">PAGADA</div>' : '') +
+      (f.debito_automatico && f.estado !== 'pagada' ? '<div class="fila"><span>Forma de pago</span><b>Débito automático</b></div>' : '') +
       '<div class="fila"><span>N.º de cliente</span><b>' + esc(f.cliente_nro) + '</b></div>' +
       '<div class="fila"><span>Período</span><b>' + esc(f.periodo) + '</b></div>' +
       '<div class="fila"><span>Vencimiento</span><b>' + esc(f.vencimiento) + '</b></div>' +
