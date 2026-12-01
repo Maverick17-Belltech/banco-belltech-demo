@@ -436,7 +436,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v56</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v57</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -744,7 +744,9 @@ document.querySelectorAll('.loginForm').forEach(f => f.addEventListener('submit'
   let r = null;
   try { r = await apiPost({ accion: 'acceso', email, clave_web: pass }); } catch (_) {}
   if (r && r.ok && r.persona) {
-    const p = r.persona, lista = await cargarPersonas(), q = lista.find(x => x.dni === p.dni);
+    // v57: la API devuelve la última foto de Mi cuenta y la fila de la persona → se pinta al instante después de recargar
+    const p = r.persona, q = r.fila || (await cargarPersonas()).find(x => x.dni === p.dni);
+    if (r.micuenta && r.micuenta.ok) { try { localStorage.setItem('bt_mc:' + p.dni, JSON.stringify(Object.assign(r.micuenta, { dni: p.dni }))); } catch (_) {} }
     store.set({ email, nombre: (p.nombre + ' ' + p.apellido).trim(), dni: p.dni, fecha_nacimiento: p.fecha_nacimiento, poliza: p.poliza, rol: q ? rolDe(q) : 'Cliente', loginAt: new Date().toISOString() });
     location.reload(); return;
   }
@@ -831,6 +833,7 @@ async function verCambios(){
   try {
     const r = await apiGet({ accion: 'version', _: Date.now() });
     const v = r && r.ok ? String(r.ver) : null;
+    if (v !== null && _verApi === null && _mcEnCurso) { _verApi = v; await revisarEventos(dniEv); return; }   // v57: Mi cuenta ya se está cargando
     if (v === null) { if (session) await renderMiCuenta(); }            // API anterior a v6.11: se recarga igual
     else if (v !== _verApi) { _verApi = v; if (session) await renderMiCuenta(); await revisarEventos(dniEv); }
   } catch (_) {} finally { _verOcupado = false; }
@@ -1031,6 +1034,7 @@ const ESTADO_FIN = ['resuelta', 'cerrada', 'ejecutada', 'cancelada', 'finalizada
 // v56: Mi cuenta en UNA sola consulta (accion=micuenta, API v6.56) en lugar de 6 en paralelo, y se pinta al instante con lo
 // último conocido (memoria o navegador) mientras llega lo nuevo. Cambiar de solapa ya no vuelve a consultar la API.
 var _mcPack = null;   // var: se usa antes de esta línea al iniciar la página
+var _mcEnCurso = null;   // v57: una sola consulta de Mi cuenta a la vez (las demás esperan la misma)
 async function obtenerMiCuenta(){
   const m = await apiGet({ accion: 'micuenta', dni: session.dni }).catch(() => null);
   if (m && m.ok && m.clientes) return Object.assign(m, { dni: session.dni });
@@ -1050,8 +1054,11 @@ async function renderMiCuenta(soloPintar){
   if (soloPintar === true && _mcPack) return pintarMiCuenta(_mcPack);
   if (!_mcPack) { try { const c = JSON.parse(localStorage.getItem('bt_mc:' + session.dni) || 'null'); if (c && c.dni === session.dni) { _mcPack = c; await pintarMiCuenta(c); } } catch (_) {} }
   try {
-    const p = await obtenerMiCuenta();
-    if (!session || p.dni !== session.dni) return;
+    const dniQ = session.dni;
+    if (!_mcEnCurso) _mcEnCurso = obtenerMiCuenta().finally(() => { _mcEnCurso = null; });
+    const p = await _mcEnCurso;
+    if (!session || p.dni !== session.dni || dniQ !== session.dni) return;
+    if (p.ver && _verApi === null) _verApi = String(p.ver);   // v57: el contador de cambios ya está al día
     _mcPack = p; try { localStorage.setItem('bt_mc:' + p.dni, JSON.stringify(p)); } catch (_) {}
     return pintarMiCuenta(p);
   } catch (e) { if (!_mcPack) return pintarMiCuenta(null); }
