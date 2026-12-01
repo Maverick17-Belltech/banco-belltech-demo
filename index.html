@@ -207,6 +207,14 @@
   .acc.cta-click:hover,.acc.cta-click:focus-visible{box-shadow:0 8px 24px rgba(17,28,36,.12);transform:translateY(-2px);outline:none}
   #ctaModal{position:fixed;inset:0;z-index:2147482990;background:rgba(17,28,36,.55);display:flex;align-items:center;justify-content:center;padding:16px}
   #ctaModal[hidden]{display:none}
+  /* v53: mapa de seguimiento (grúa y asistencias) */
+  #mapaModal{position:fixed;inset:0;z-index:2147482991;background:rgba(17,28,36,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+  #mapaModal[hidden]{display:none}
+  #mapaModal .box{background:#fff;width:100%;max-width:1000px;height:min(680px,90vh);display:flex;flex-direction:column;border-top:4px solid var(--orange);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  #mapaModal .top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font:700 15px "Open Sans",Arial,sans-serif}
+  #mapaModal .top button{font:700 13px "Open Sans",Arial,sans-serif;background:#fff;border:1.5px solid var(--rich);padding:7px 14px;cursor:pointer}
+  #mapaModal iframe{flex:1;border:0;width:100%}
+  .mapa-btn{display:block;margin-top:4px;padding:0;background:none;border:0;cursor:pointer;font-size:14px}
   #ctaModal .box{background:#fff;max-width:520px;width:100%;border-top:4px solid var(--orange);padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
   #ctaModal small{display:block;font:700 12px "Open Sans",Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#888}
   #ctaModal h4{margin:6px 0 14px;font:800 20px "Open Sans",Arial,sans-serif;color:var(--rich)}
@@ -410,7 +418,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v52</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v53</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -466,6 +474,7 @@
   </div>
 </div></section>
 
+<div id="mapaModal" hidden role="dialog" aria-modal="true" aria-label="Seguimiento en el mapa"><div class="box"><div class="top"><b>Seguimiento en el mapa</b><button type="button" id="mapaCerrar" onclick="cerrarMapa()">Cerrar</button></div><iframe id="mapaFrame" title="Seguimiento en el mapa"></iframe></div></div>
 <div id="ctaModal" hidden role="dialog" aria-modal="true" aria-labelledby="ctaTit"><div class="box"><small id="ctaSub">Datos para recibir transferencias</small><h4 id="ctaTit"></h4><div id="ctaBody"></div><div class="pie"><button type="button" id="ctaCerrar" onclick="cerrarDatosCta()">Cerrar</button></div></div></div>
 <div id="mcToast" role="status"><span id="mcToastTxt">Sofía actualizó Mi cuenta</span><button type="button" id="mcToastVer" onclick="irAMiCuenta()">Ver en Mi cuenta</button><button type="button" class="x" aria-label="Cerrar" onclick="cerrarToast()">×</button></div>
 <section class="account" id="micuenta"><div class="wrap">
@@ -904,6 +913,11 @@ function beneficiariosDe(s){
   const l = []; String(s.bien || '').replace(/([^,:()]+?)\s*\(([^)]*)\)\s*(\d+(?:[.,]\d+)?)\s*%/g, (m, n, p, c) => { l.push({ nombre: n.trim(), parentesco: p.trim(), pct: c }); return m; });
   return l;
 }
+// v53: seguimiento en el mapa dentro de la página (solo muestra; Cerrar, Escape o clic afuera)
+function abrirMapa(url){ if (!url) return; $('mapaFrame').src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'embed=1'; $('mapaModal').hidden = false; $('mapaCerrar').focus(); }
+function cerrarMapa(){ $('mapaModal').hidden = true; $('mapaFrame').src = 'about:blank'; }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.mapa-btn'); if (b) { e.preventDefault(); abrirMapa(b.getAttribute('data-seg')); } else if (e.target && e.target.id === 'mapaModal') cerrarMapa(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mapaModal').hidden) cerrarMapa(); });
 // v34: clic en un seguro → ventana con sus coberturas (solo muestra; para denunciar o pedir la póliza se usa Sofía)
 async function abrirCoberturas(pol, tit){
   $('ctaSub').textContent = 'Coberturas de tu póliza'; $('ctaTit').textContent = tit || pol;
@@ -1031,7 +1045,10 @@ async function renderMiCuenta(){
     // Gestiones y programadas
     const items = [];
     ((pr && pr.ok && pr.pendientes) || []).forEach(p => items.push('<div class="row"><span>Transferencia programada a ' + esc(p.alias) + ' · ' + pesos(p.monto) + '<em>' + esc(p.ejecutar_txt) + ' hs · ' + esc(p.id) + '</em></span><span class="pill o">Pendiente</span></div>'));
-    ((ge && ge.ok && ge.gestiones) || []).slice(0, 6).forEach(g => items.push('<div class="row"><span>' + esc(g.titulo) + '<em>' + esc(g.id) + ' · ' + esc(fechaGes(g.actualizado || g.fecha)) + '</em></span><span class="pill' + (ESTADO_FIN.indexOf(String(g.estado).toLowerCase()) >= 0 ? '' : ' o') + '">' + esc(g.estado) + '</span></div>'));
+    ((ge && ge.ok && ge.gestiones) || []).slice(0, 6).forEach(g => {
+      const enCurso = g.seguimiento && ['finalizado', 'cancelado'].indexOf(String(g.estado).toLowerCase()) < 0;   // v53: grúa o asistencia en curso → mapa
+      items.push('<div class="row"><span>' + esc(g.titulo) + '<em>' + esc(g.id) + ' · ' + esc(fechaGes(g.actualizado || g.fecha)) + '</em>' + (enCurso ? '<button type="button" class="link lnk mapa-btn" data-seg="' + esc(g.seguimiento) + '">Ver en el mapa →</button>' : '') + '</span><span class="pill' + (ESTADO_FIN.indexOf(String(g.estado).toLowerCase()) >= 0 ? '' : ' o') + '">' + esc(g.estado) + '</span></div>');
+    });
     ((pr && pr.ok && pr.recientes) || []).forEach(p => items.push('<div class="row"><span>Transferencia programada a ' + esc(p.alias) + ' · ' + pesos(p.monto) + '<em>' + esc(p.ejecutar_txt) + ' hs · ' + esc(p.id) + '</em></span><span class="pill">' + esc(p.estado) + '</span></div>'));
     $('mcGes').innerHTML = items.length ? items.join('') : '<p class="empty">No tenés gestiones abiertas. Lo que hagas con Sofía (bloqueos, siniestros, programadas) aparece acá.</p>';
     marcarNuevos();

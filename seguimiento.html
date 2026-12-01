@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguimiento en el mapa | Banco & Seguros Belltech</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&family=Carlito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="config.js"></script>
+<script src="marca.js"></script>
+<style>
+  :root{--brand:#111C24;--accent:#FF6418;--bg:#F2F2F2;--ink:#111C24;--muted:#555;--ok:#0E8A5F;--blue:#18B2FF}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:Calibri,Carlito,"Open Sans",Arial,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+  header{background:var(--brand);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex:0 0 auto}
+  body.embed header,body.embed .note{display:none}
+  .wrap{flex:1 1 auto;display:grid;grid-template-columns:1fr 360px;min-height:0}
+  #mapa{min-height:320px;background:#e6e6e6}
+  aside{background:#fff;border-left:3px solid var(--accent);padding:20px 20px 16px;overflow:auto}
+  h1{font:800 20px "Open Sans",Arial,sans-serif;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
+  .eta{background:var(--brand);color:#fff;padding:14px 16px;margin:0 0 14px}
+  .eta b{display:block;font:800 26px "Open Sans",Arial,sans-serif}
+  .eta span{font-size:14px;opacity:.8}
+  .pasos{list-style:none;margin:0 0 14px;padding:0}
+  .pasos li{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:15px;color:#999}
+  .pasos li i{width:12px;height:12px;border-radius:50%;background:#ddd;flex:0 0 12px}
+  .pasos li.hecho{color:var(--ink)} .pasos li.hecho i{background:var(--ok)}
+  .pasos li.actual{color:var(--ink);font-weight:700} .pasos li.actual i{background:var(--accent);box-shadow:0 0 0 4px rgba(255,100,24,.2)}
+  .dato{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #eee;padding:9px 0;font-size:14.5px}
+  .dato span{color:var(--muted)} .dato b{text-align:right}
+  .aviso{font-size:12.5px;color:var(--muted);margin-top:12px}
+  .msg{padding:12px 14px;font-size:15px;background:#EEF0FF;margin-bottom:12px}
+  .note{font-size:12px;color:var(--muted);padding:6px 16px;background:#fff;border-top:1px solid #eee}
+  .pin{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.35);border:3px solid #fff}
+  .pin svg{width:18px;height:18px;fill:#fff}
+  .pin.cli{background:var(--brand)} .pin.pre{background:var(--accent)}
+  @media (max-width:760px){ .wrap{grid-template-columns:1fr;grid-template-rows:55vh auto} aside{border-left:0;border-top:3px solid var(--accent)} }
+</style>
+</head>
+<body>
+<header><img src="assets/logo_blanco.png" alt="Belltech" style="height:28px;display:block"><span style="display:flex;align-items:center;gap:8px;font:600 12px 'Open Sans',Arial;color:rgba(255,255,255,.6);border-left:1px solid rgba(255,255,255,.2);padding-left:12px">powered by <img src="assets/nice.png" alt="NiCE" style="height:15px"></span></header>
+<div class="wrap">
+  <div id="mapa" role="img" aria-label="Mapa con la ubicación del pedido y del prestador"></div>
+  <aside id="panel"><h1>Seguimiento</h1><p class="sub">Cargando…</p></aside>
+</div>
+<div class="note">Banco &amp; Seguros Belltech · Demo de Belltech powered by NiCE. Entidad ficticia: la posición del prestador es simulada. Mapa © OpenStreetMap. <span style="opacity:.7">seguimiento v1</span></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// seguimiento v1 (API v6.52) – mapa de un pedido de grúa o asistencia al hogar (link firmado ?t=ID.firma, sin datos del cliente).
+// Mapa: Leaflet + OpenStreetMap. Dirección → coordenadas con Nominatim; recorrido con OSRM (servidores públicos, uso de demo).
+// La posición del prestador es SIMULADA y sigue los estados reales de la API: asignado = sale desde su base (2,5 a 4 km),
+// en camino = avanza por el recorrido en asistencia_avance_min minutos, llegó / finalizado = en el lugar. Consulta cada 10 s.
+// ?embed=1 = dentro de Mi cuenta (sin encabezado). Solo muestra: no cambia nada, así que no avisa a la asistente.
+const API = (window.DEMO_CONFIG || {}).BYS_API_URL;
+const qs = new URLSearchParams(location.search), token = qs.get('t') || '';
+if (qs.get('embed') === '1') document.body.classList.add('embed');
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CABA = [-34.6037, -58.3816];
+const PASOS = [['solicitado', 'Pedido recibido'], ['asignado', 'Prestador asignado'], ['en camino', 'En camino'], ['llegó', 'Llegó'], ['finalizado', 'Servicio terminado']];
+const ICO = { cli: '<svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg>',
+  grua: '<svg viewBox="0 0 24 24"><path d="M3 15V9h9l3 3h4l2 3v3h-2a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H3zm4 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>',
+  tec: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>' };
+let mapa, mkCli, mkPre, linea, ruta = null, dato = null, recibido = 0, cliLL = null, preparado = false;
+const icono = (cls, svg) => L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + svg + '</div>', iconSize: [34, 34], iconAnchor: [17, 17] });
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+const leerLS = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } };
+
+// ---- dirección → coordenadas (Nominatim), con caché en el navegador ----
+function limpiarDir(d) {
+  return String(d || '').replace(/\b(piso|dpto|depto|departamento|dto|of(icina)?)\b[^,]*/ig, '').replace(/\bCABA\b|\bC\.A\.B\.A\.?/ig, 'Ciudad Autónoma de Buenos Aires').replace(/\s*,\s*,+/g, ',').replace(/\s+/g, ' ').trim().replace(/^,|,$/g, '');
+}
+async function geocodificar(dir) {
+  const k = 'bt_geo:' + dir, c = leerLS(k); if (c) return c;
+  const limpio = limpiarDir(dir), partes = limpio.split(',').map(x => x.trim()).filter(Boolean);
+  const intentos = [limpio, partes.slice(-2).join(', '), partes.slice(-1)[0]].filter((x, i, a) => x && a.indexOf(x) === i);
+  for (let i = 0; i < intentos.length; i++) {
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar&accept-language=es&q=' + encodeURIComponent(intentos[i])).then(x => x.json());
+      if (r && r[0]) { const v = { ll: [Number(r[0].lat), Number(r[0].lon)], aprox: i > 0 }; guardar(k, v); return v; }
+    } catch (_) {}
+  }
+  return { ll: CABA, aprox: true };
+}
+// ---- base del prestador: punto fijo para cada pedido, a 2,5–4 km ----
+function base(ll, id) {
+  let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const ang = (h % 360) * Math.PI / 180, km = 2.5 + (h % 150) / 100;
+  return [ll[0] + (km / 111) * Math.cos(ang), ll[1] + (km / (111 * Math.cos(ll[0] * Math.PI / 180))) * Math.sin(ang)];
+}
+async function recorrido(a, b) {
+  const k = 'bt_ruta:' + a.join(',') + ';' + b.join(','), c = leerLS(k); if (c) return c;
+  try {
+    const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + a[1] + ',' + a[0] + ';' + b[1] + ',' + b[0] + '?overview=full&geometries=geojson').then(x => x.json());
+    const pts = r && r.routes && r.routes[0] && r.routes[0].geometry.coordinates.map(p => [p[1], p[0]]);
+    if (pts && pts.length > 1) { const v = { pts, km: Math.round(r.routes[0].distance / 100) / 10 }; guardar(k, v); return v; }
+  } catch (_) {}
+  return { pts: [a, b], km: Math.round(dist(a, b) * 10) / 10, recta: true };   // sin OSRM: línea recta
+}
+function dist(a, b) { const R = 6371, t = Math.PI / 180, dLa = (b[0] - a[0]) * t, dLo = (b[1] - a[1]) * t; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * t) * Math.cos(b[0] * t) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+function puntoEn(pts, f) {   // punto a la fracción f del recorrido (por distancia)
+  if (f <= 0) return pts[0]; if (f >= 1) return pts[pts.length - 1];
+  const seg = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const d = dist(pts[i - 1], pts[i]); seg.push(d); tot += d; }
+  let obj = tot * f; for (let i = 0; i < seg.length; i++) { if (obj <= seg[i]) { const r = seg[i] ? obj / seg[i] : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r]; } obj -= seg[i]; }
+  return pts[pts.length - 1];
+}
+
+// ---- estado del pedido ----
+async function consultar() {
+  try {
+    const r = await fetch(API + '?accion=seguimiento&t=' + encodeURIComponent(token)).then(x => x.json());
+    if (!r || !r.ok) { $('panel').innerHTML = '<h1>Seguimiento</h1><div class="msg">' + (r && r.resultado === 'LINK_INVALIDO' ? 'El link no es válido. Pedile el seguimiento de nuevo a la asistente.' : 'No encontramos el pedido.') + '</div>'; return; }
+    dato = r; recibido = Date.now();
+    if (!preparado) { try { await preparar(); } catch (e) { $('mapa').innerHTML = '<p style="padding:20px">No pudimos cargar el mapa. El estado del pedido se sigue actualizando acá al lado.</p>'; } }
+    pintar();
+  } catch (e) { if (!dato) $('panel').innerHTML = '<h1>Seguimiento</h1><div class="msg">No pudimos cargar el pedido. Probá de nuevo en unos segundos.</div>'; }
+}
+async function preparar() {
+  preparado = true;
+  mapa = L.map('mapa', { zoomControl: true }).setView(CABA, 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  const g = await geocodificar(dato.ubicacion); cliLL = g.ll; dato._aprox = g.aprox;
+  mkCli = L.marker(cliLL, { icon: icono('cli', ICO.cli), title: 'Tu ubicación' }).addTo(mapa).bindTooltip(dato.tipo === 'grua' ? 'Dónde estás' : 'Tu casa');
+  const b = base(cliLL, dato.id);
+  ruta = await recorrido(b, cliLL);
+  linea = L.polyline(ruta.pts, { color: '#FF6418', weight: 5, opacity: .85 }).addTo(mapa);
+  mapa.fitBounds(linea.getBounds(), { padding: [40, 40] });
+}
+function tsDe(estado) { const h = (dato.historial || []).filter(x => String(x.estado).toLowerCase() === estado); return h.length ? Number(h[h.length - 1].ts) : 0; }
+function fraccion() {
+  const est = String(dato.estado).toLowerCase(), ahora = dato.ahora + (Date.now() - recibido);
+  if (est === 'llegó' || est === 'finalizado') return 1;
+  if (est !== 'en camino') return 0;
+  const t0 = tsDe('en camino') || ahora, dur = (dato.avance_min || 2) * 60000;
+  return Math.max(0, Math.min(0.97, (ahora - t0) / dur));   // espera en la puerta hasta que la API diga "llegó"
+}
+function minutosRestantes() {
+  const est = String(dato.estado).toLowerCase(), ahora = dato.ahora + (Date.now() - recibido), dur = (dato.avance_min || 2) * 60000;
+  if (est === 'asignado') { const t = tsDe('asignado') || ahora; return Math.max(1, Math.ceil((t + 2 * dur - ahora) / 60000)); }
+  if (est === 'en camino') { const t = tsDe('en camino') || ahora; return Math.max(1, Math.ceil((t + dur - ahora) / 60000)); }
+  return 0;
+}
+function pintar() {
+  if (!dato) return;
+  const est = String(dato.estado).toLowerCase(), f = fraccion(), activo = ['asignado', 'en camino', 'llegó'].indexOf(est) >= 0;
+  if (ruta && mapa && (activo || est === 'finalizado')) {
+    const p = puntoEn(ruta.pts, f);
+    if (!mkPre) mkPre = L.marker(p, { icon: icono('pre', dato.tipo === 'grua' ? ICO.grua : ICO.tec), title: dato.prestador || 'Prestador', zIndexOffset: 500 }).addTo(mapa).bindTooltip(dato.prestador || 'Prestador');
+    else mkPre.setLatLng(p);
+  }
+  const idx = PASOS.findIndex(x => x[0] === est), min = minutosRestantes(), kmFalta = ruta ? Math.round(ruta.km * (1 - f) * 10) / 10 : 0;
+  const eta = est === 'solicitado' ? '<b>Buscando prestador</b><span>Te avisamos apenas haya uno asignado.</span>'
+    : est === 'asignado' ? '<b>Llega en ' + min + ' min</b><span>El prestador está saliendo' + (dato.llegada_estimada ? ' · llegada estimada ' + esc(dato.llegada_estimada) : '') + '</span>'
+    : est === 'en camino' ? '<b>Llega en ' + min + ' min</b><span>' + (ruta ? 'Está a ' + String(kmFalta).replace('.', ',') + ' km' : 'En camino') + (dato.llegada_estimada ? ' · llegada estimada ' + esc(dato.llegada_estimada) : '') + '</span>'
+    : est === 'llegó' ? '<b>¡Llegó!</b><span>Confirmale a la asistente que el prestador está con vos.</span>'
+    : est === 'finalizado' ? '<b>Servicio terminado</b><span>Gracias por elegirnos.</span>'
+    : '<b>Pedido ' + esc(dato.estado) + '</b><span>' + esc(dato.estado_explicacion || '') + '</span>';
+  $('panel').innerHTML = '<h1>' + esc(dato.servicio) + '</h1><p class="sub">Pedido ' + esc(dato.id) + '</p>' +
+    '<div class="eta">' + eta + '</div>' +
+    (est === 'cancelado' ? '' : '<ul class="pasos">' + PASOS.map((x, i) => '<li class="' + (i < idx ? 'hecho' : i === idx ? 'actual' : '') + '"><i></i>' + x[1] + '</li>').join('') + '</ul>') +
+    (dato.prestador ? '<div class="dato"><span>Prestador</span><b>' + esc(dato.prestador) + '</b></div>' : '') +
+    '<div class="dato"><span>' + (dato.tipo === 'grua' ? 'Ubicación' : 'Dirección') + '</span><b>' + esc(dato.ubicacion) + '</b></div>' +
+    (dato.tipo === 'grua' && dato.destino ? '<div class="dato"><span>Destino</span><b>' + esc(dato.destino) + '</b></div>' : '') +
+    (dato.detalle && dato.detalle !== '—' ? '<div class="dato"><span>Detalle</span><b>' + esc(dato.detalle) + '</b></div>' : '') +
+    '<p class="aviso">Posición simulada para la demo' + (dato._aprox ? ' · ubicación aproximada (no encontramos la dirección exacta en el mapa)' : '') + (ruta && ruta.recta ? ' · recorrido aproximado' : '') + '. Se actualiza sola.</p>';
+}
+if (!API || !token) $('panel').innerHTML = '<h1>Seguimiento</h1><div class="msg">Falta el link del pedido. Pedíselo a la asistente.</div>';
+else { consultar(); setInterval(consultar, 10000); setInterval(pintar, 1000); }
+</script>
+</body>
+</html>
