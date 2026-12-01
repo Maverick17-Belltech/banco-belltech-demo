@@ -436,7 +436,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v55</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v56</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -758,7 +758,7 @@ document.querySelectorAll('.loginForm').forEach(f => f.addEventListener('submit'
   store.set({ email, nombre: (p.nombre + ' ' + p.apellido).trim(), dni: p.dni, fecha_nacimiento: p.fecha_nacimiento, poliza: p.poliza, rol: rolDe(p), loginAt: new Date().toISOString() });
   location.reload();
 }));
-function logout(){ store.clear(); location.reload(); }
+function logout(){ try { Object.keys(localStorage).filter(k => k.indexOf('bt_mc:') === 0).forEach(k => localStorage.removeItem(k)); } catch (_) {} store.clear(); location.reload(); }   // v56: borra la copia de Mi cuenta
 // Vencimiento de la tarjeta: siempre el próximo día 20 (igual que la herramienta consultar_saldo de Cognigy)
 (function(){
   const hoy = new Date(); let v = new Date(hoy.getFullYear(), hoy.getMonth(), 20);
@@ -892,7 +892,7 @@ setInterval(() => { if (!session && seguirLeer() && !document.hidden) verCambios
 let _mcPrevio = null, _mcUpdT = null;
 // v24: solapa elegida en "Detalle por producto" (se mantiene en cada actualización)
 let _detSel = '', _mcPrevioDet = false;
-document.addEventListener('click', e => { const b = e.target.closest('#mcTabs button'); if (!b) return; _detSel = b.dataset.k; _mcPrevioDet = true; renderMiCuenta(); });
+document.addEventListener('click', e => { const b = e.target.closest('#mcTabs button'); if (!b) return; _detSel = b.dataset.k; _mcPrevioDet = true; renderMiCuenta(true); });   // v56: solo repinta
 // v24: fechas de gestiones que llegan como fecha ISO de la planilla → dd-mm-aaaa hh:mm
 function fechaGes(v){ const s = String(v || ''); if (!/^\d{4}-\d{2}-\d{2}T/.test(s)) return s; const d = new Date(s); if (isNaN(d)) return s; const p = n => String(n).padStart(2, '0'); return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
 function marcarNuevos(){
@@ -934,9 +934,9 @@ function beneficiariosDe(s){
   return l;
 }
 // v54: servicios a pagar (facturas de demo) y escaneo de la factura (QR) con la cámara o con una foto
-async function renderFacturas(){
+async function renderFacturas(datos){
   try {
-    const r = await apiGet({ accion: 'facturas', dni: session.dni });
+    const r = datos || await apiGet({ accion: 'facturas', dni: session.dni });
     const l = (r && r.ok && r.facturas) || [];
     const ask = (t) => 'askSofia(\'' + String(t).replace(/'/g, "\\'") + '\')';
     $('mcSrvBox').hidden = false;
@@ -1028,16 +1028,39 @@ function irAMiCuenta(){ cerrarToast(); $('micuenta').scrollIntoView({ behavior: 
 // v20: Mi cuenta con el diseño Belltech + constancias de lo que hace Sofía (movimientos, programadas y gestiones)
 const fmtMonto = (n, mon) => (mon === 'USD' ? pesos(n).replace('$ ', 'US$ ') : pesos(n));
 const ESTADO_FIN = ['resuelta', 'cerrada', 'ejecutada', 'cancelada', 'finalizada', 'pagada'];
-async function renderMiCuenta(){
+// v56: Mi cuenta en UNA sola consulta (accion=micuenta, API v6.56) en lugar de 6 en paralelo, y se pinta al instante con lo
+// último conocido (memoria o navegador) mientras llega lo nuevo. Cambiar de solapa ya no vuelve a consultar la API.
+var _mcPack = null;   // var: se usa antes de esta línea al iniciar la página
+async function obtenerMiCuenta(){
+  const m = await apiGet({ accion: 'micuenta', dni: session.dni }).catch(() => null);
+  if (m && m.ok && m.clientes) return Object.assign(m, { dni: session.dni });
+  const [c, pr, mv, ge, co, fa] = await Promise.all([   // API anterior a v6.56
+    apiGet({ accion: 'clientes', dni: session.dni }),
+    apiGet({ accion: 'programadas', dni: session.dni }).catch(() => null),
+    apiGet({ accion: 'movimientos', dni: session.dni }).catch(() => null),
+    apiGet({ accion: 'gestiones', dni: session.dni }).catch(() => null),
+    apiGet({ accion: 'consumos', dni: session.dni }).catch(() => null),
+    apiGet({ accion: 'facturas', dni: session.dni }).catch(() => null)]);
+  return { dni: session.dni, clientes: c, programadas: pr, movimientos: mv, gestiones: ge, consumos: co, facturas: fa };
+}
+async function renderMiCuenta(soloPintar){
+  await new Promise(r => setTimeout(r, 0));   // deja terminar de cargar el script (la primera llamada es al iniciar la página)
+  if (!session) return;
+  if (_mcPack && _mcPack.dni !== session.dni) _mcPack = null;
+  if (soloPintar === true && _mcPack) return pintarMiCuenta(_mcPack);
+  if (!_mcPack) { try { const c = JSON.parse(localStorage.getItem('bt_mc:' + session.dni) || 'null'); if (c && c.dni === session.dni) { _mcPack = c; await pintarMiCuenta(c); } } catch (_) {} }
+  try {
+    const p = await obtenerMiCuenta();
+    if (!session || p.dni !== session.dni) return;
+    _mcPack = p; try { localStorage.setItem('bt_mc:' + p.dni, JSON.stringify(p)); } catch (_) {}
+    return pintarMiCuenta(p);
+  } catch (e) { if (!_mcPack) return pintarMiCuenta(null); }
+}
+async function pintarMiCuenta(pack){
   const grid = $('mcGrid');
   try {
-    // v18.4 / v20: también se traen programadas, movimientos y gestiones (API v6.9)
-    const [r, pr, mv, ge, co] = await Promise.all([
-      apiGet({ accion: 'clientes', dni: session.dni }),
-      apiGet({ accion: 'programadas', dni: session.dni }).catch(() => null),
-      apiGet({ accion: 'movimientos', dni: session.dni }).catch(() => null),
-      apiGet({ accion: 'gestiones', dni: session.dni }).catch(() => null),
-      apiGet({ accion: 'consumos', dni: session.dni }).catch(() => null)]);   // v23: últimos consumos de la tarjeta
+    if (!pack) throw new Error('sin datos');
+    const r = pack.clientes || {}, pr = pack.programadas, mv = pack.movimientos, ge = pack.gestiones, co = pack.consumos;
     // v18: después de la baja total la persona deja de ser cliente
     // v27: bloqueo de seguridad → se informa y se cierra la sesión
     if (!r.ok && r.resultado === 'CLIENTE_BLOQUEADO') {
@@ -1125,7 +1148,7 @@ async function renderMiCuenta(){
       items.push('<div class="row"><span>' + esc(g.titulo) + '<em>' + esc(g.id) + ' · ' + esc(fechaGes(g.actualizado || g.fecha)) + '</em>' + (enCurso ? '<button type="button" class="link lnk mapa-btn" data-seg="' + esc(g.seguimiento) + '">Ver en el mapa →</button>' : '') + '</span><span class="pill' + (ESTADO_FIN.indexOf(String(g.estado).toLowerCase()) >= 0 ? '' : ' o') + '">' + esc(g.estado) + '</span></div>');
     });
     ((pr && pr.ok && pr.recientes) || []).forEach(p => items.push('<div class="row"><span>Transferencia programada a ' + esc(p.alias) + ' · ' + pesos(p.monto) + '<em>' + esc(p.ejecutar_txt) + ' hs · ' + esc(p.id) + '</em></span><span class="pill">' + esc(p.estado) + '</span></div>'));
-    renderFacturas();   // v54
+    renderFacturas(pack.facturas);   // v54 · v56: viene en la misma consulta
     $('mcGes').innerHTML = items.length ? items.join('') : '<p class="empty">No tenés gestiones abiertas. Lo que hagas con Sofía (bloqueos, siniestros, programadas) aparece acá.</p>';
     marcarNuevos();
   } catch (e) {
