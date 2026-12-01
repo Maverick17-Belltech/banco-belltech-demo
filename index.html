@@ -410,7 +410,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v51</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v52</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -898,6 +898,12 @@ function abrirDatosCta(num){
   clearTimeout(_ctaT); _ctaT = setTimeout(cerrarDatosCta, 5 * 60000);
 }
 function cerrarDatosCta(){ $('ctaModal').hidden = true; clearTimeout(_ctaT); }
+// v52: beneficiarios de un seguro de vida (del detalle de la póliza o del texto "Beneficiarios: Ana (esposa) 50 %, …")
+function beneficiariosDe(s){
+  try { const d = JSON.parse(s.detalle || '{}'); if (d.beneficiarios && d.beneficiarios.length) { const n = d.beneficiarios.length, base = Math.floor(100 / n); return d.beneficiarios.map((x, i) => ({ nombre: x.nombre, parentesco: x.parentesco || '', pct: x.pct != null ? x.pct : base + (i === 0 ? 100 - base * n : 0) })); } } catch (_) {}
+  const l = []; String(s.bien || '').replace(/([^,:()]+?)\s*\(([^)]*)\)\s*(\d+(?:[.,]\d+)?)\s*%/g, (m, n, p, c) => { l.push({ nombre: n.trim(), parentesco: p.trim(), pct: c }); return m; });
+  return l;
+}
 // v34: clic en un seguro → ventana con sus coberturas (solo muestra; para denunciar o pedir la póliza se usa Sofía)
 async function abrirCoberturas(pol, tit){
   $('ctaSub').textContent = 'Coberturas de tu póliza'; $('ctaTit').textContent = tit || pol;
@@ -907,7 +913,9 @@ async function abrirCoberturas(pol, tit){
   try {
     const r = await apiGet({ accion: 'coberturas', poliza: pol });
     const cs = (r && r.ok && r.coberturas) || [];
-    $('ctaBody').innerHTML = cs.length ? cs.map(c => '<div class="cta-row cob"><span>' + esc(c.cobertura) + '</span><b>' + esc(c.suma_asegurada) + (c.franquicia && c.franquicia !== '—' ? '<em>Franquicia ' + esc(c.franquicia) + '</em>' : '') + '<em>' + esc(c.detalle || '') + '</em></b></div>').join('') +
+    const seg = (window._segs || {})[pol] || {}, ben = seg.tipo === 'vida' ? beneficiariosDe(seg) : [];   // v52: beneficiarios en lista
+    const benHtml = ben.length ? '<p style="margin:16px 0 4px;font-weight:700">Beneficiarios</p>' + ben.map(x => '<div class="cta-row cob"><span>' + esc(x.nombre) + (x.parentesco ? '<em>' + esc(x.parentesco) + '</em>' : '') + '</span><b>' + esc(String(x.pct)) + ' %</b></div>').join('') : '';
+    $('ctaBody').innerHTML = cs.length ? cs.map(c => '<div class="cta-row cob"><span>' + esc(c.cobertura) + '</span><b>' + esc(c.suma_asegurada) + (c.franquicia && c.franquicia !== '—' ? '<em>Franquicia ' + esc(c.franquicia) + '</em>' : '') + '<em>' + esc(c.detalle || '') + '</em></b></div>').join('') + benHtml +
       '<p style="margin:12px 0 0;font-size:14px;color:#555">¿Tuviste un siniestro o querés la póliza en PDF? Pedíselo a Sofía.</p>' : '<p class="empty">No encontramos coberturas para esta póliza.</p>';
   } catch (e) { $('ctaBody').innerHTML = '<p class="empty">No pudimos cargar las coberturas. Probá de nuevo.</p>'; }
 }
@@ -981,9 +989,13 @@ async function renderMiCuenta(){
     (r.prestamos || []).filter(l => ['cancelado', 'revocado'].indexOf(l.estado) < 0).forEach(l => {   // v18: préstamos cancelados no se muestran · v39: ni revocados
       cards.push('<div class="acc"><small>Préstamo personal · ' + esc(l.numero) + '</small><div class="amt">' + pesos(l.valor_cuota) + '</div><p>Cuota ' + (Number(l.cuotas_pagas) + 1) + ' de ' + esc(l.cuotas) + '</p><button class="link lnk" onclick="' + ask('¿Cuánto me falta pagar de mi préstamo?') + '">Consultar con Sofía →</button></div>');
     });
+    window._segs = {};   // v52: datos de cada póliza para la ventana de coberturas (beneficiarios de vida)
     (r.seguros || []).filter(s => s.estado !== 'baja' && !/^cancelada/.test(String(s.estado || ''))).forEach(s => {   // v38: canceladas fuera
       const pendInsp = String(s.estado || '').indexOf('pendiente de inspección') === 0;   // v38: seguro de auto recién contratado
-      cards.push('<div class="acc dark cta-click" role="button" tabindex="0" title="Ver coberturas" data-pol="' + esc(s.poliza) + '" data-tit="' + esc('Seguro de ' + s.tipo + ' · ' + s.poliza + (s.bien ? ' · ' + s.bien : '')) + '"><small>Seguro de ' + esc(s.tipo) + ' · ' + esc(s.poliza) + '</small><div class="amt">' + (s.estado === 'vigente' || !s.estado ? 'Vigente' : esc(s.estado)) + '</div><p>' + esc(s.cobertura || '') + (s.bien ? '<br>' + esc(s.bien) : '') + '</p>' + (pendInsp ? '<button class="link lnk" onclick="' + ask('Mandame el link para las fotos de inspección de mi póliza ' + s.poliza) + '">Subir fotos de inspección con Sofía →</button></div>' : '<button class="link lnk" onclick="' + ask('Quiero denunciar un siniestro de mi póliza ' + s.poliza) + '">Denunciar siniestro →</button></div>'));
+      window._segs[s.poliza] = s;
+      const benV = s.tipo === 'vida' ? beneficiariosDe(s) : [];   // v52: en la tarjeta solo la cantidad; la lista va en la ventana
+      const bienTxt = s.tipo === 'vida' ? (benV.length ? benV.length + (benV.length === 1 ? ' beneficiario' : ' beneficiarios') : '') : (s.bien || '');
+      cards.push('<div class="acc dark cta-click" role="button" tabindex="0" title="Ver coberturas" data-pol="' + esc(s.poliza) + '" data-tit="' + esc('Seguro de ' + s.tipo + ' · ' + s.poliza + (s.tipo !== 'vida' && s.bien ? ' · ' + s.bien : '')) + '"><small>Seguro de ' + esc(s.tipo) + ' · ' + esc(s.poliza) + '</small><div class="amt">' + (s.estado === 'vigente' || !s.estado ? 'Vigente' : esc(s.estado)) + '</div><p>' + esc(s.cobertura || '') + (bienTxt ? '<br>' + esc(bienTxt) : '') + '</p>' + (pendInsp ? '<button class="link lnk" onclick="' + ask('Mandame el link para las fotos de inspección de mi póliza ' + s.poliza) + '">Subir fotos de inspección con Sofía →</button></div>' : '<button class="link lnk" onclick="' + ask('Quiero denunciar un siniestro de mi póliza ' + s.poliza) + '">Denunciar siniestro →</button></div>'));
     });
     if (!cards.length) cards.push('<div class="acc"><small>Banco &amp; Seguros Belltech</small><div class="amt" style="font-size:22px">Todavía no tenés productos</div><p>Abrí tu primera cuenta en minutos.</p><button class="link lnk" onclick="' + ask('Quiero abrir una cuenta') + '">Abrir una cuenta con Sofía →</button></div>');
     grid.innerHTML = cards.join('');
