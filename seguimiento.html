@@ -45,9 +45,10 @@
   <div id="mapa" role="img" aria-label="Mapa con la ubicación del pedido y del prestador"></div>
   <aside id="panel"><h1>Seguimiento</h1><p class="sub">Cargando…</p></aside>
 </div>
-<div class="note">Banco &amp; Seguros Belltech · Demo de Belltech powered by NiCE. Entidad ficticia: la posición del prestador es simulada. Mapa © OpenStreetMap. <span style="opacity:.7">seguimiento v1</span></div>
+<div class="note">Banco &amp; Seguros Belltech · Demo de Belltech powered by NiCE. Entidad ficticia: la posición del prestador es simulada. Mapa © OpenStreetMap. <span style="opacity:.7">seguimiento v2</span></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+// seguimiento v2: mientras el pedido está "solicitado" (sin técnico asignado) no se muestra el mapa, solo un aviso; aparece al asignarse.
 // seguimiento v1 (API v6.52) – mapa de un pedido de grúa o asistencia al hogar (link firmado ?t=ID.firma, sin datos del cliente).
 // Mapa: Leaflet + OpenStreetMap. Dirección → coordenadas con Nominatim; recorrido con OSRM (servidores públicos, uso de demo).
 // La posición del prestador es SIMULADA y sigue los estados reales de la API: asignado = sale desde su base (2,5 a 4 km),
@@ -113,7 +114,9 @@ async function consultar() {
     const r = await fetch(API + '?accion=seguimiento&t=' + encodeURIComponent(token)).then(x => x.json());
     if (!r || !r.ok) { $('panel').innerHTML = '<h1>Seguimiento</h1><div class="msg">' + (r && r.resultado === 'LINK_INVALIDO' ? 'El link no es válido. Pedile el seguimiento de nuevo a la asistente.' : 'No encontramos el pedido.') + '</div>'; return; }
     dato = r; recibido = Date.now();
-    if (!preparado) { try { await preparar(); } catch (e) { $('mapa').innerHTML = '<p style="padding:20px">No pudimos cargar el mapa. El estado del pedido se sigue actualizando acá al lado.</p>'; } }
+    const sinPrestador = ['solicitado', 'cancelado'].indexOf(String(r.estado).toLowerCase()) >= 0 && !preparado;   // v2
+    if (sinPrestador) { $('mapa').innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font:700 17px \'Open Sans\',Arial,sans-serif;color:#555">' + (String(r.estado).toLowerCase() === 'cancelado' ? 'El pedido fue cancelado.' : 'Estamos asignando un técnico.<br>El mapa aparece apenas tenga uno asignado.') + '</div>'; pintar(); return; }
+    if (!preparado) { $('mapa').innerHTML = ''; try { await preparar(); } catch (e) { $('mapa').innerHTML = '<p style="padding:20px">No pudimos cargar el mapa. El estado del pedido se sigue actualizando acá al lado.</p>'; } }
     pintar();
   } catch (e) { if (!dato) $('panel').innerHTML = '<h1>Seguimiento</h1><div class="msg">No pudimos cargar el pedido. Probá de nuevo en unos segundos.</div>'; }
 }
