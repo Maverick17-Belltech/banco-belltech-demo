@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factura de demo | Banco & Seguros Belltech</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&family=Carlito:wght@400;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="marca.js"></script>
+<style>
+  :root{--brand:#111C24;--accent:#FF6418;--bg:#F2F2F2;--muted:#555;--ok:#0E8A5F}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Calibri,Carlito,"Open Sans",Arial,sans-serif;background:var(--bg);color:var(--brand)}
+  main{max-width:560px;margin:24px auto;padding:0 16px}
+  .fac{background:#fff;padding:24px;box-shadow:0 10px 30px rgba(17,28,36,.10);position:relative;overflow:hidden}
+  .emp{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid var(--brand);padding-bottom:12px;margin-bottom:14px}
+  .emp b{font:800 26px "Open Sans",Arial,sans-serif;display:block}
+  .emp span{color:var(--muted);font-size:14px}
+  .tag{font:700 11px "Open Sans",Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;background:var(--bg);padding:5px 8px;white-space:nowrap}
+  .fila{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:15.5px}
+  .fila span{color:var(--muted)}
+  .total{display:flex;justify-content:space-between;align-items:center;margin:16px 0;padding:14px 16px;background:var(--brand);color:#fff}
+  .total b{font:800 26px "Open Sans",Arial,sans-serif}
+  .qr{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  #qr{background:#fff;padding:8px;border:1px solid #ddd;width:196px;height:196px}
+  .qr p{flex:1;min-width:180px;margin:0;font-size:14px;color:var(--muted)}
+  .qr code{display:block;margin-top:8px;font-size:12px;color:var(--brand);word-break:break-all}
+  .sello{position:absolute;top:86px;right:-40px;transform:rotate(18deg);border:4px solid var(--ok);color:var(--ok);font:800 26px "Open Sans",Arial,sans-serif;padding:6px 48px;background:rgba(255,255,255,.85)}
+  .note{font-size:12px;color:var(--muted);margin-top:12px}
+  .msg{background:#fff;padding:22px}
+</style>
+</head>
+<body>
+<main>
+  <div id="cont" class="msg">Cargando la factura…</div>
+  <p class="note">Factura ficticia de demostración (empresa, datos y montos inventados). Escaneá el código QR desde Mi cuenta → Servicios a pagar → Escanear factura. <span style="opacity:.7">factura v1</span></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// factura v1 (API v6.53) – factura de servicio de demo con su código QR (GET factura&c=CODIGO, sin datos del cliente).
+const API = (window.DEMO_CONFIG || {}).BYS_API_URL, cod = new URLSearchParams(location.search).get('c') || '';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pesos = n => '$ ' + Number(n || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.').replace(/,00$/, '');
+(async () => {
+  const c = document.getElementById('cont');
+  try {
+    const f = await fetch(API + '?accion=factura&c=' + encodeURIComponent(cod)).then(r => r.json());
+    if (!f || !f.ok) { c.textContent = 'No encontramos esta factura.'; return; }
+    c.className = 'fac';
+    c.innerHTML = '<div class="emp"><div><b>' + esc(f.empresa) + '</b><span>Servicio de ' + esc(f.rubro) + ' · Factura ' + esc(f.id) + '</span></div><span class="tag">' + esc(f.periodo) + '</span></div>' +
+      (f.estado === 'pagada' ? '<div class="sello">PAGADA</div>' : '') +
+      '<div class="fila"><span>N.º de cliente</span><b>' + esc(f.cliente_nro) + '</b></div>' +
+      '<div class="fila"><span>Período</span><b>' + esc(f.periodo) + '</b></div>' +
+      '<div class="fila"><span>Vencimiento</span><b>' + esc(f.vencimiento) + '</b></div>' +
+      '<div class="total"><span>Total a pagar</span><b>' + pesos(f.monto) + '</b></div>' +
+      '<div class="qr"><div id="qr"></div><p>Pagala con ' + esc((window.BT_MARCA || {}).asistente || 'la asistente virtual') + ': escaneá este código desde Mi cuenta o decile "quiero pagar la ' + esc(f.rubro) + '".<code>' + esc(f.codigo) + '</code></p></div>';
+    try { new QRCode(document.getElementById('qr'), { text: f.codigo, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M }); }
+    catch (e) { document.getElementById('qr').textContent = 'No se pudo dibujar el QR.'; }
+  } catch (e) { c.textContent = 'No pudimos cargar la factura. Probá de nuevo.'; }
+})();
+</script>
+</body>
+</html>
