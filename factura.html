@@ -75,7 +75,7 @@
 <body>
 <main>
   <div id="cont" class="msg">Cargando la factura…</div>
-  <p class="pie">Factura FICTICIA de demostración: la empresa, los datos y los montos son inventados. Escaneá el QR o el código de barras desde Mi cuenta → Servicios a pagar → Escanear factura. <span style="opacity:.7">factura v5</span></p>
+  <p class="pie">Factura FICTICIA de demostración: la empresa, los datos y los montos son inventados. Escaneá el QR o el código de barras desde Mi cuenta → Servicios a pagar → Escanear factura. <span style="opacity:.7">factura v6</span></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
@@ -107,7 +107,7 @@ function gasHtml(f, R, x) {
     '<div class="g-brand"><b>' + esc(f.empresa) + '</b><span>' + esc(f.empresa) + ' S.A. · Empresa ficticia de demostración</span></div></div>' +
     '<div class="g-cli"><div><b>Cliente de ' + esc((window.BT_MARCA || {}).banco || 'Banco & Seguros Belltech') + '</b><br><span class="g-small">Domicilio del suministro según tu cuenta (demo)</span></div>' +
     '<div><span class="g-small">Número de cliente</span><div class="nro">' + nro + '</div></div><div class="usa">USÁ ESTE NÚMERO PARA HACER TUS CONSULTAS</div></div>' +
-    '<div class="g-strip"><span>TIPO DE CLIENTE: <b>Doméstico</b></span><span>TARIFA: <b>R2.2CA</b></span><span>IVA: <b>CONS FINAL</b></span><span>CUENTA: <b>' + esc(f.cliente_nro) + '</b></span><span>FORMA DE PAGO: <b>' + (f.debito_automatico ? 'Débito automático' : 'Pago manual') + '</b></span></div>' +
+    '<div class="g-strip">' + (f.titular ? '<span>TITULAR: <b>' + esc(f.titular) + '</b></span>' : '') + '<span>TIPO DE CLIENTE: <b>Doméstico</b></span><span>TARIFA: <b>R2.2CA</b></span><span>IVA: <b>CONS FINAL</b></span><span>CUENTA: <b>' + esc(f.cliente_nro) + '</b></span><span>FORMA DE PAGO: <b>' + (f.debito_automatico ? 'Débito automático' : 'Pago manual') + '</b></span></div>' +
     '<div class="g-total"><div class="izq"><div class="fila1"><span>TOTAL A PAGAR</span><span>' + pesos(total) + '</span></div>' +
     '<div class="fila2"><span>PERÍODO ' + per + ' · LIQUIDACIÓN BIMESTRAL</span><span>FECHA DE EMISIÓN: ' + dd(emis) + '</span><span>FECHA DE VENCIMIENTO: <b style="font-size:16px">' + dd(vto) + '</b></span><span>PERÍODO DE LIQUIDACIÓN: ' + dd(desde) + ' A ' + dd(hasta) + '</span></div></div>' +
     '<div class="qrb"><div id="qr"></div>ESCANEÁ Y PAGÁ</div></div>' +
@@ -137,8 +137,9 @@ function gasHtml(f, R, x) {
     const f = await fetch(API + '?accion=factura&cod=' + encodeURIComponent(cod)).then(r => r.json());
     if (!f || !f.ok) { c.textContent = 'No encontramos esta factura.'; return; }
     const R = RUBRO[f.rubro] || RUBRO.luz;
-    // v5: el nombre sugerido al guardar o imprimir el PDF dice el servicio (LUZ, GAS, AGUA, TELEFONÍA)
-    document.title = 'Factura de servicio ' + ({ luz: 'LUZ', gas: 'GAS', agua: 'AGUA', 'internet y celular': 'TELEFONÍA' }[f.rubro] || String(f.rubro || '').toUpperCase()) + ' (demo) | Banco & Seguros Belltech';
+    // v6: nombre sugerido del PDF = iniciales del titular + servicio, ej. SS_LUZ_Factura de servicio (demo)_Banco & Seguros Belltech
+    const RUB = { luz: 'LUZ', gas: 'GAS', agua: 'AGUA', 'internet y celular': 'TELEFONÍA' }[f.rubro] || String(f.rubro || '').toUpperCase();
+    document.title = (f.iniciales ? f.iniciales + '_' : '') + RUB + '_Factura de servicio (demo)_Banco & Seguros Belltech';
     document.documentElement.style.setProperty('--c', R.c); document.documentElement.style.setProperty('--c2', R.c2);
     let h = 0; for (const ch of String(f.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const vto = fecha(f.vencimiento), vto2 = fecha(f.vencimiento, 5), emis = fecha(f.vencimiento, -15), ini = fecha(f.vencimiento, -42), fin = fecha(f.vencimiento, -10);
@@ -155,11 +156,11 @@ function gasHtml(f, R, x) {
         '<div class="total"><small>Hasta el ' + dd(vto) + '</small><div><span>TOTAL A PAGAR</span><b>' + pesos(total) + '</b></div></div>' +
         '<div class="seg"><span>2.º vencimiento con recargo hasta el ' + dd(vto2) + '</span><b>' + pesos(total * 1.0041) + '</b></div>' +
         '<p class="nota">' + (f.debito_automatico ? '<b>Adherida a débito automático:</b> se debita de tu cuenta el día del vencimiento.' : 'Pagala con ' + esc((window.BT_MARCA || {}).asistente || 'la asistente virtual') + ': escaneá el QR o el código de barras del talón desde Mi cuenta, o decile "quiero pagar la ' + esc(f.rubro) + '".') + '</p>' +
-      '</div><div class="cli"><h3>Datos del cliente</h3>Cuenta <b>' + esc(f.cliente_nro) + '</b><br>Período: ' + esc(f.periodo) + '<br>Tarifa: Residencial · Consumidor final<br>Forma de pago: ' + (f.debito_automatico ? 'Débito automático' : 'Pago manual') + '</div></div>' +
+      '</div><div class="cli"><h3>Datos del cliente</h3>' + (f.titular ? 'Titular: <b>' + esc(f.titular) + '</b><br>' : '') + 'Cuenta <b>' + esc(f.cliente_nro) + '</b><br>Período: ' + esc(f.periodo) + '<br>Tarifa: Residencial · Consumidor final<br>Forma de pago: ' + (f.debito_automatico ? 'Débito automático' : 'Pago manual') + '</div></div>' +
       '<div class="grid"><div class="sec"><h3>' + R.act + ' · evolución</h3><div class="barras">' + cons.map((v, i) => '<div class="' + (i === 5 ? 'act' : '') + '" style="height:' + Math.round(v / max * 100) + '%"><i>' + v + '</i></div>').join('') + '</div><div class="meses">' + cons.map((_, i) => '<span>' + MES[(hoyM - 6 + i + 12) % 12] + '</span>').join('') + '</div>' +
         '<p class="nota">Período de consumo: ' + dd(ini) + ' al ' + dd(fin) + ' · Consumo del período: ' + cons[5] + ' ' + R.u + '</p></div>' +
       '<div class="sec det"><h3>Detalle de la liquidación</h3><div><span>Cargo fijo</span><span>' + pesos(fijo) + '</span></div><div><span>Cargo variable</span><span>' + pesos(varb) + '</span></div><div><span>Impuestos y contribuciones</span><span>' + pesos(imp) + '</span></div><div><span>Saldo anterior</span><span>$ 0,00</span></div><div class="tot"><span>Total a pagar</span><span>' + pesos(total) + '</span></div></div></div>' +
-      '<div class="talon"><div class="t"><h3>Talón de pago</h3>' + esc(f.empresa) + ' S.A. · Cuenta ' + esc(f.cliente_nro) + '<br>Total al vencimiento ' + dd(vto) + ': <b>' + pesos(total) + '</b><br>Total al 2.º vencimiento ' + dd(vto2) + ': ' + pesos(total * 1.0041) + '</div>' +
+      '<div class="talon"><div class="t"><h3>Talón de pago</h3>' + esc(f.empresa) + ' S.A. · ' + (f.titular ? esc(f.titular) + ' · ' : '') + 'Cuenta ' + esc(f.cliente_nro) + '<br>Total al vencimiento ' + dd(vto) + ': <b>' + pesos(total) + '</b><br>Total al 2.º vencimiento ' + dd(vto2) + ': ' + pesos(total * 1.0041) + '</div>' +
         '<div><div class="qrt">Pagá con QR</div><div id="qr"></div></div></div>' +
       '<svg id="barra"></svg>';
     try { new QRCode(document.getElementById('qr'), { text: f.codigo, width: f.rubro === 'gas' ? 120 : 150, height: f.rubro === 'gas' ? 120 : 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { document.getElementById('qr').textContent = 'QR no disponible'; }

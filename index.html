@@ -436,7 +436,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v58</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v59</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -800,7 +800,7 @@ function activarSesion(){
   renderMiCuenta();
   // v22: en vez de recargar todo cada 15 s, cada 5 s se mira el contador de cambios de la API (liviano) y Mi cuenta
   // se recarga apenas cambia algo (lo que hace Sofía por chat o por voz, o una edición en la planilla). Respaldo: cada 60 s.
-  setInterval(() => { if (!document.hidden) verCambios(); }, 5000);
+  setInterval(() => { if (!document.hidden) verCambios(); }, 3000);   // v59: cada 3 s
   setInterval(() => { if (!document.hidden) renderMiCuenta(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) verCambios(); });
   $('sofiaGreet').textContent = '¡Hola ' + first + '! Ya te reconocí. ¿En qué te ayudo hoy?';
@@ -890,7 +890,7 @@ function avisarSofia(e){
   });
 }
 // sin sesión: se revisan los eventos del DNI que Sofía pidió seguir
-setInterval(() => { if (!session && seguirLeer() && !document.hidden) verCambios(); }, 5000);
+setInterval(() => { if (!session && seguirLeer() && !document.hidden) verCambios(); }, 3000);   // v59
 // v22: lo nuevo se resalta, se muestra "Actualizado recién" y un aviso para ir a Mi cuenta
 let _mcPrevio = null, _mcUpdT = null;
 // v24: solapa elegida en "Detalle por producto" (se mantiene en cada actualización)
