@@ -492,7 +492,7 @@
   </div>
 </div></section>
 
-<div id="escModal" hidden role="dialog" aria-modal="true" aria-labelledby="escTit"><div class="box"><h4 id="escTit">Escanear factura</h4><p>Apuntá la cámara al código QR de la factura, o subí una foto o captura de pantalla de la factura (imagen, no PDF).</p><div id="escLector"></div><div id="escMsg"></div><div class="pie"><label>Subir foto de la factura<input type="file" accept="image/*" id="escArchivo"></label><button type="button" id="escCancelar" onclick="cancelarEscaner()">Cancelar</button></div></div></div>
+<div id="escModal" hidden role="dialog" aria-modal="true" aria-labelledby="escTit"><div class="box"><h4 id="escTit">Escanear factura</h4><p>Apuntá la cámara al código QR de la factura, o subí una foto, captura o el PDF de la factura.</p><div id="escLector"></div><div id="escMsg"></div><div class="pie"><label>Subir foto o PDF de la factura<input type="file" accept="image/*,application/pdf,.pdf" id="escArchivo"></label><button type="button" id="escCancelar" onclick="cancelarEscaner()">Cancelar</button></div></div></div>
 <div id="mapaModal" hidden role="dialog" aria-modal="true" aria-label="Seguimiento en el mapa"><div class="box"><div class="top"><b>Seguimiento en el mapa</b><button type="button" id="mapaCerrar" onclick="cerrarMapa()">Cerrar</button></div><iframe id="mapaFrame" title="Seguimiento en el mapa"></iframe></div></div>
 <div id="ctaModal" hidden role="dialog" aria-modal="true" aria-labelledby="ctaTit"><div class="box"><small id="ctaSub">Datos para recibir transferencias</small><h4 id="ctaTit"></h4><div id="ctaBody"></div><div class="pie"><button type="button" id="ctaCerrar" onclick="cerrarDatosCta()">Cerrar</button></div></div></div>
 <div id="mcToast" role="status"><span id="mcToastTxt">Sofía actualizó Mi cuenta</span><button type="button" id="mcToastVer" onclick="irAMiCuenta()">Ver en Mi cuenta</button><button type="button" class="x" aria-label="Cerrar" onclick="cerrarToast()">×</button></div>
@@ -956,7 +956,7 @@ async function abrirEscaner(desdeChat){
   const m = $('escModal'); document.body.appendChild(m); m.hidden = false; escMsg('Preparando la cámara…'); escActividad();
   try {
     await cargarScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js');
-    ESC.lector = new Html5Qrcode('escLector');
+    ESC.lector = new Html5Qrcode('escLector', { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false });   // v58: la cámara lee solo el QR (el código de barras del talón se leía mal)
     await ESC.lector.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, txt => procesarCodigo(txt), () => {});
     escMsg('Buscando el código QR…');
   } catch (e) { escMsg('No pudimos usar la cámara. Podés subir una foto o captura de la factura.', true); }
@@ -979,15 +979,31 @@ async function procesarCodigo(txt){
     askSofia('Escaneé mi factura de ' + f.empresa + ' (' + f.rubro + ') por ' + pesos(f.monto).replace(/,00$/, '') + ', vence el ' + f.vencimiento + ' (factura ' + f.id + '). Quiero pagarla.');
   } catch (e) { escMsg('No pudimos leer la factura. Probá de nuevo.', true); ESC.ocupado = false; }
 }
+// v58: PDF → se dibuja la primera página (pdf.js) en varios tamaños y se busca el QR en cada uno (el lector falla en algunos tamaños)
+async function qrDePdf(file){
+  await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise, pag = await pdf.getPage(1);
+  for (const escala of [2, 1, 3, 1.5]) {
+    const vp = pag.getViewport({ scale: escala }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    await pag.render({ canvasContext: cx, viewport: vp }).promise;
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+    try { const lf = new Html5Qrcode('escLector'); const txt = await lf.scanFile(new File([blob], 'factura.png', { type: 'image/png' }), false); try { lf.clear(); } catch (_) {} return txt; } catch (_) {}
+  }
+  throw new Error('sin QR');
+}
 document.addEventListener('change', async e => {
   if (!e.target || e.target.id !== 'escArchivo' || !e.target.files || !e.target.files[0]) return;
   escActividad(); escMsg('Buscando el código en la foto…');
   try {
     await cargarScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js');
     await pararLector();
-    const lf = new Html5Qrcode('escLector'); const txt = await lf.scanFile(e.target.files[0], false); try { lf.clear(); } catch (_) {}
+    const archivo = e.target.files[0]; let txt;
+    if (/pdf$/i.test(archivo.type) || /\.pdf$/i.test(archivo.name)) { escMsg('Leyendo el PDF…'); txt = await qrDePdf(archivo); }   // v58: también PDF
+    else { const lf = new Html5Qrcode('escLector'); txt = await lf.scanFile(archivo, false); try { lf.clear(); } catch (_) {} }
     procesarCodigo(txt);
-  } catch (err) { escMsg('No encontramos el código QR en esa imagen. Probá con otra foto más nítida.', true); }
+  } catch (err) { escMsg('No encontramos el código QR en ese archivo. Probá con otra foto más nítida o con el PDF de la factura.', true); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ESC.abierto) cancelarEscaner(); });
 document.addEventListener('click', e => { if (e.target && e.target.id === 'escModal') cancelarEscaner(); });
