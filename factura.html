@@ -75,7 +75,7 @@
 <body>
 <main>
   <div id="cont" class="msg">Cargando la factura…</div>
-  <p class="pie">Factura FICTICIA de demostración: la empresa, los datos y los montos son inventados. Escaneá el QR o el código de barras desde Mi cuenta → Servicios a pagar → Escanear factura. <span style="opacity:.7">factura v4</span></p>
+  <p class="pie">Factura FICTICIA de demostración: la empresa, los datos y los montos son inventados. Escaneá el QR o el código de barras desde Mi cuenta → Servicios a pagar → Escanear factura. <span style="opacity:.7">factura v5</span></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
@@ -137,6 +137,8 @@ function gasHtml(f, R, x) {
     const f = await fetch(API + '?accion=factura&cod=' + encodeURIComponent(cod)).then(r => r.json());
     if (!f || !f.ok) { c.textContent = 'No encontramos esta factura.'; return; }
     const R = RUBRO[f.rubro] || RUBRO.luz;
+    // v5: el nombre sugerido al guardar o imprimir el PDF dice el servicio (LUZ, GAS, AGUA, TELEFONÍA)
+    document.title = 'Factura de servicio ' + ({ luz: 'LUZ', gas: 'GAS', agua: 'AGUA', 'internet y celular': 'TELEFONÍA' }[f.rubro] || String(f.rubro || '').toUpperCase()) + ' (demo) | Banco & Seguros Belltech';
     document.documentElement.style.setProperty('--c', R.c); document.documentElement.style.setProperty('--c2', R.c2);
     let h = 0; for (const ch of String(f.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const vto = fecha(f.vencimiento), vto2 = fecha(f.vencimiento, 5), emis = fecha(f.vencimiento, -15), ini = fecha(f.vencimiento, -42), fin = fecha(f.vencimiento, -10);
