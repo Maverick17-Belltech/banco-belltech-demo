@@ -45,7 +45,7 @@
   <div id="mapa" role="img" aria-label="Mapa con la ubicación del pedido y del prestador"></div>
   <aside id="panel"><h1>Seguimiento</h1><p class="sub">Cargando…</p></aside>
 </div>
-<div class="note">Banco &amp; Seguros Belltech · Demo de Belltech powered by NiCE. Entidad ficticia: la posición del prestador es simulada. Mapa © OpenStreetMap. <span style="opacity:.7">seguimiento v2</span></div>
+<div class="note">Banco &amp; Seguros Belltech · Demo de Belltech powered by NiCE. Entidad ficticia: la posición del prestador es simulada. Mapa © OpenStreetMap. <span style="opacity:.7">seguimiento v3</span></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // seguimiento v2: mientras el pedido está "solicitado" (sin técnico asignado) no se muestra el mapa, solo un aviso; aparece al asignarse.
@@ -131,6 +131,8 @@ async function preparar() {
   linea = L.polyline(ruta.pts, { color: '#FF6418', weight: 5, opacity: .85 }).addTo(mapa);
   mapa.fitBounds(linea.getBounds(), { padding: [40, 40] });
 }
+// v3: hora de cada estado (Argentina), tomada del ts del historial
+function horaArg(ts) { try { return new Date(ts).toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) { return ''; } }
 function tsDe(estado) { const h = (dato.historial || []).filter(x => String(x.estado).toLowerCase() === estado); return h.length ? Number(h[h.length - 1].ts) : 0; }
 function fraccion() {
   const est = String(dato.estado).toLowerCase(), ahora = dato.ahora + (Date.now() - recibido);
@@ -162,7 +164,7 @@ function pintar() {
     : '<b>Pedido ' + esc(dato.estado) + '</b><span>' + esc(dato.estado_explicacion || '') + '</span>';
   $('panel').innerHTML = '<h1>' + esc(dato.servicio) + '</h1><p class="sub">Pedido ' + esc(dato.id) + '</p>' +
     '<div class="eta">' + eta + '</div>' +
-    (est === 'cancelado' ? '' : '<ul class="pasos">' + PASOS.map((x, i) => '<li class="' + (i < idx ? 'hecho' : i === idx ? 'actual' : '') + '"><i></i>' + x[1] + '</li>').join('') + '</ul>') +
+    (est === 'cancelado' ? '' : '<ul class="pasos">' + PASOS.map((x, i) => '<li class="' + (i < idx ? 'hecho' : i === idx ? 'actual' : '') + '"><i></i>' + x[1] + (i <= idx && tsDe(x[0]) ? '<span style="margin-left:auto;font-weight:400;color:#5B6B78;font-size:13px">' + horaArg(tsDe(x[0])) + ' h</span>' : '') + '</li>').join('') + '</ul>') +
     (dato.prestador ? '<div class="dato"><span>Prestador</span><b>' + esc(dato.prestador) + '</b></div>' : '') +
     '<div class="dato"><span>' + (dato.tipo === 'grua' ? 'Ubicación' : 'Dirección') + '</span><b>' + esc(dato.ubicacion) + '</b></div>' +
     (dato.tipo === 'grua' && dato.destino ? '<div class="dato"><span>Destino</span><b>' + esc(dato.destino) + '</b></div>' : '') +
