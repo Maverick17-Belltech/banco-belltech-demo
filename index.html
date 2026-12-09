@@ -448,7 +448,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v62</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v63</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
@@ -1513,6 +1513,8 @@ if (window.BT_MARCA) authData.marca = window.BT_MARCA;
 window.addEventListener('bt-marca', e => { authData.marca = e.detail; });
 // v62: aviso de fin de conversación para el tablero en vivo (Worker: accion=conv_fin). Al cerrar el chat o la pestaña.
 function avisarFinConv(){ try { const u = (CFG.BYS_API_URL || '') + '?accion=conv_fin&sesion=' + encodeURIComponent(window._btSesion || ''); if (!window._btSesion || !CFG.BYS_API_URL) return; if (navigator.sendBeacon) navigator.sendBeacon(u); else fetch(u, { method: 'POST', keepalive: true }); } catch (_) {} }
+let _ultAvisoAct = 0;   // v63: aviso de actividad (apertura del chat o mensaje del cliente), como máximo uno cada 5 s
+function avisarActConv(forzar){ try { if (!window._btSesion || !CFG.BYS_API_URL || (!forzar && Date.now() - _ultAvisoAct < 5000)) return; _ultAvisoAct = Date.now(); const u = CFG.BYS_API_URL + '?accion=conv_act&sesion=' + encodeURIComponent(window._btSesion); if (navigator.sendBeacon) navigator.sendBeacon(u); else fetch(u, { method: 'POST', keepalive: true }); } catch (_) {} }
 window.addEventListener('pagehide', () => { try { if (chatAbierto) avisarFinConv(); } catch (_) {} });
 if (isSet(CFG.WEBCHAT_CONFIG_URL) && typeof initWebchat === 'function') {
   initWebchat(CFG.WEBCHAT_CONFIG_URL, {
@@ -1554,6 +1556,7 @@ if (isSet(CFG.WEBCHAT_CONFIG_URL) && typeof initWebchat === 'function') {
         if (ev && ev.type === 'webchat/outgoing-message' && (typeof pl.text !== 'string' || pl.text.trim() !== '')) metCliente();
         if (visible && !(pl.data && pl.data.cerrarChat)) metSofia();
         if (ev && ev.type === 'webchat/close') avisarFinConv();   // v62: el tablero deja de mostrarla activa al instante
+        if (ev && (ev.type === 'webchat/open' || ev.type === 'webchat/outgoing-message')) avisarActConv(ev.type === 'webchat/open');   // v63: el tablero la muestra activa al instante
         if (ev && ev.type === 'webchat/close' && ENC.abierta) encOmitir(false, true);   // v42: cerrar el chat con la encuesta abierta = le llega por mail
         if (visible) { _ultMsgChat = Date.now(); _esperandoSofia = false; }
         if (ev && ev.type === 'webchat/outgoing-message') proc.mostrar();
