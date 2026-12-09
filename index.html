@@ -25,7 +25,7 @@
   /* ---------- HEADER ---------- */
   body > header{position:sticky;top:0;z-index:50;background:rgba(17,28,36,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.06)}
   body > header .wrap{display:flex;align-items:center;justify-content:space-between;height:76px}
-  body > header .logo img{height:36px;width:auto}
+  body > header .logo img{height:34px;width:auto}
   #nav{display:flex;gap:32px;align-items:center}
   #nav a{color:rgba(255,255,255,.78);text-decoration:none;font-size:15px;font-weight:600}
   #nav a:hover{color:#fff}
@@ -177,9 +177,10 @@
   /* ===== v20 · Banco & Seguros (demo Belltech) sobre la base de la landing ===== */
   .strip{background:#0B141B;color:rgba(255,255,255,.6);font:600 12.5px "Open Sans",Arial,sans-serif;text-align:center;padding:8px 20px}
   .strip b{color:var(--orange)}
-  body > header .logo{display:flex;align-items:center;gap:14px;text-decoration:none}
-  body > header .logo .pw{display:flex;align-items:center;gap:8px;font:600 12px "Open Sans",Arial,sans-serif;color:rgba(255,255,255,.6);border-left:1px solid rgba(255,255,255,.2);padding-left:14px;white-space:nowrap}
-  body > header .logo .pw img{height:16px;width:auto}
+  body > header .logo{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-decoration:none}   /* v60: "powered by NiCE" debajo del logo */
+  body > header .logo .pw{display:flex;align-items:center;gap:8px;font:600 12px "Open Sans",Arial,sans-serif;color:rgba(255,255,255,.6);white-space:nowrap;line-height:1;align-self:flex-end}
+  body > header .logo .pw{gap:4px;font-size:9px;letter-spacing:.02em}
+  body > header .logo .pw img{height:10px;width:auto}
   .powered{display:flex;align-items:center;gap:8px;font:600 12px "Open Sans",Arial,sans-serif;color:rgba(255,255,255,.55);margin:-6px 0 18px}
   .powered img{height:15px!important;width:auto;margin:0!important}
   body > header .logo small{font:700 11px "Open Sans",Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);border-left:1px solid rgba(255,255,255,.2);padding-left:14px}
