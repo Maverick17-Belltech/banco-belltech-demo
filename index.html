@@ -31,6 +31,16 @@
   #nav a:hover{color:#fff}
   #nav .btn{padding:12px 20px;font-size:14px;color:#fff}
   .menu-btn{display:none;background:none;border:0;color:#fff;font-size:26px;cursor:pointer}
+  /* v60: menú de 3 rayas al lado de Banca Online (herramientas de la demo, se abren en otra pestaña) */
+  #nav a{white-space:nowrap}
+  @media (min-width:761px) and (max-width:1440px){#nav{gap:22px}}
+  .mas{position:relative;flex:0 0 auto;margin-left:-8px}
+  .mas-btn{width:42px;height:42px;border:1px solid rgba(255,255,255,.35);border-radius:4px;background:none;color:#fff;font-size:20px;line-height:1;cursor:pointer}
+  .mas-btn:hover{border-color:#fff}
+  .mas-menu{display:none;position:absolute;right:0;top:50px;min-width:200px;background:#1E2C38;border:1px solid rgba(255,255,255,.12);border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:6px 0;z-index:60}
+  .mas.open .mas-menu{display:block}
+  #nav .mas-menu a{display:block;padding:10px 16px;white-space:nowrap;font-size:14px}
+  #nav .mas-menu a:hover{background:rgba(255,255,255,.06)}
 
   /* ---------- HERO ---------- */
   .hero{background:var(--rich);color:#fff;position:relative;overflow:hidden;padding:96px 0 120px}
@@ -146,6 +156,7 @@
     #nav{display:none;position:absolute;top:76px;left:0;right:0;background:var(--rich);flex-direction:column;align-items:flex-start;padding:20px;gap:18px}
     #nav.open{display:flex}
     .menu-btn{display:block}
+    .mas-btn{display:none} .mas-menu{display:block;position:static;background:none;border:0;box-shadow:none;padding:0;min-width:0} #nav .mas-menu a{padding:0}
     .hero{padding:64px 0 80px}
     .hero h1{font-size:38px}
     .hero p.lead{font-size:18px}
@@ -445,7 +456,8 @@
     <a href="#productos">Cuentas y tarjetas</a><a href="#seguros">Seguros</a><a href="#como-funciona">Cómo funciona Sofía</a><a href="#canales">Ayuda</a>
     <a class="btn btn-ghost" href="#" id="btnAlta" onclick="openAlta();return false">Hacete cliente</a>
     <a class="btn" href="#" id="btnBanca" onclick="openLogin();return false">Banca Online</a>
-    <a class="btn btn-ghost" id="btnQA" href="https://maverick17-belltech.github.io/belltech-qa-agent/" target="_blank" rel="noopener" title="Se abre en otra pestaña">QA Agent Test</a>   <!-- v60: abre el QA Agent (otro repositorio) en otra pestaña -->
+    <div class="mas" id="mas"><button class="mas-btn" type="button" aria-label="Más opciones" aria-expanded="false" onclick="toggleMas(event)">☰</button>   <!-- v60: menú de herramientas (no rompe el header) -->
+      <div class="mas-menu" id="masMenu"><a href="https://maverick17-belltech.github.io/belltech-qa-agent/" target="_blank" rel="noopener">QA Agent Test ↗</a></div></div>
     <div class="user-pill" id="userPill"><span class="avatar" id="upAva">—</span><span id="upName">—</span><button class="btn btn-ghost" onclick="logout()">Salir</button></div>
   </nav>
 </div></header>
@@ -702,6 +714,8 @@ const $ = (id) => document.getElementById(id);
 
 /* ---------- Menú móvil ---------- */
 // v20: menú de la landing (en celular se despliega debajo del header)
+function toggleMas(e){ e.stopPropagation(); const m = $('mas'), o = !m.classList.contains('open'); m.classList.toggle('open', o); m.querySelector('.mas-btn').setAttribute('aria-expanded', o); }   // v60
+document.addEventListener('click', e => { const m = document.getElementById('mas'); if (m && !m.contains(e.target)) m.classList.remove('open'); });
 function toggleDrawer(o){ const n = $('nav'); if (n) n.classList.toggle('open', o === undefined ? !n.classList.contains('open') : o); }
 document.querySelectorAll('#nav a').forEach(a => a.addEventListener('click', () => toggleDrawer(false)));
 function openGuia(){ $('guiaModal').classList.add('open'); }
