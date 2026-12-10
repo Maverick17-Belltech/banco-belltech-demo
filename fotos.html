@@ -40,6 +40,7 @@
   <small class="note">Banco &amp; Seguros Belltech · Demo de Belltech powered by NiCE. Entidad ficticia: no subas fotos con datos reales. <span style="opacity:.7">fotos v4</span></small>
 </main>
 <script>
+// fotos v4 – los archivos se mandan como binario al Worker (accion=foto_subir en la URL) y se guardan en BCM (tabla FotoArchivo), sin Apps Script ni Drive.
 // fotos v3 – seguro de auto: fotos de inspección del vehículo (estado.documento = inspeccion; API v6.40).
 // fotos v2 – robo total: pide la denuncia policial (foto o PDF; API v6.35, estado.documento = denuncia).
 // fotos v1 – subir fotos de un siniestro (API v6.28). Se achican en el navegador (máx. 1600 px, JPEG) antes de subirlas.
@@ -51,6 +52,8 @@ const card = document.getElementById('card');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let den = false, insp = false, max = 6, subidas = 0, ocupado = false, cerrada = false, ultima = Date.now(), vigia = null, sin = '';
 const post = b => fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ t: token }, b)) }).then(r => r.json());
+const enviarArchivo = (blob, tipo, nombre) => fetch(API + (API.indexOf('?') < 0 ? '?' : '&') + 'accion=foto_subir&t=' + encodeURIComponent(token) + '&tipo=' + encodeURIComponent(tipo) + '&nombre=' + encodeURIComponent(nombre || ''),
+  { method: 'POST', headers: { 'Content-Type': tipo }, body: blob }).then(r => r.json());   // v4
 const titulo = () => (den ? 'Denuncia policial del siniestro' : insp ? 'Inspección de tu seguro de auto' : 'Fotos del siniestro');
 function fin(clase, html) { cerrada = true; clearInterval(vigia); card.innerHTML = '<h1>' + titulo() + (sin ? ' ' + esc(sin) : '') + '</h1><div class="msg ' + clase + '">' + html + '</div>'; }
 function pantalla() {
@@ -84,13 +87,13 @@ async function subir(files) {
       let r;
       if (den && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) {   // v2: el PDF va tal cual (máx. 3 MB)
         if (f.size > 3 * 1024 * 1024) { cel.querySelector('span').textContent = 'El PDF supera 3 MB'; continue; }
-        const b64 = await new Promise((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = mal; fr.readAsDataURL(f); });
         cel.insertAdjacentHTML('afterbegin', '<div style="font:700 28px Arial;color:#FF6418;padding:18px 0">PDF</div>');
-        r = await post({ accion: 'foto_subir', tipo: 'application/pdf', nombre: f.name, datos: b64 });
+        r = await enviarArchivo(f, 'application/pdf', f.name);   // v4: el PDF va tal cual, en binario
       } else {
         const dataUrl = await achicar(f);
         cel.insertAdjacentHTML('afterbegin', '<img alt="">'); cel.querySelector('img').src = dataUrl;
-        r = await post({ accion: 'foto_subir', tipo: 'image/jpeg', nombre: f.name, datos: dataUrl.split(',')[1] });
+        const blob = await (await fetch(dataUrl)).blob();   // v4: la foto achicada, en binario
+        r = await enviarArchivo(blob, 'image/jpeg', f.name);
       }
       if (r.ok) { subidas = r.cantidad; cel.querySelector('span').textContent = (den ? 'Archivo ' : 'Foto ') + subidas + ' ✓'; }
       else { cel.querySelector('span').textContent = r.resultado === 'MAXIMO' ? 'Máximo alcanzado' : 'No se pudo subir'; }

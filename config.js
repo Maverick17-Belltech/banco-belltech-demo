@@ -20,8 +20,7 @@ window.DEMO_CONFIG = {
   //    Es pública; la clave de escritura NO va acá.
   BYS_API_URL: "https://bys-api.bt-arg-demo.workers.dev/",
 
-  // 5) Formulario de alta por QR (Google Form creado por crearFormulario() del Apps Script)
-  ALTA_FORM_URL: "https://docs.google.com/forms/d/e/1FAIpQLScfzQxufYXLBvjbnMpdkII1rzEJ-8u12m4mertHcGZ6DEwUFw/viewform",
+  // 5) (config v3) Se quitó ALTA_FORM_URL: el formulario de Google del QR ya no se usa. El alta es con Eleonora (alta.html).
 
   // Color principal de la marca (webchat y sitio)
   PRIMARY_COLOR: "#FF6418"
