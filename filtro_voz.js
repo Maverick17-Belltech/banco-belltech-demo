@@ -1,4 +1,4 @@
-/* filtro_voz.js v1 (10-12-2026) · Demo Belltech Banca & Seguros
+/* filtro_voz.js v1.1 (11-12-2026; v1 10-12-2026) · Demo Belltech Banca & Seguros
    Filtro de voz para Click to Call, gratis y dentro del navegador.
    Se carga ANTES de webRTCWidget.js. Intercepta getUserMedia({audio}) (sin video) y le entrega al widget
    el micrófono procesado:
@@ -17,16 +17,16 @@
     VAD_CTX: 64,          // muestras de contexto que pide el modelo (Silero 5.1+)
     AGC: false,           // control automático de volumen de Chrome: apagado, porque sube la tele cuando el cliente calla y confunde a la compuerta
     VAD_UMBRAL: 0.5,      // probabilidad de voz para abrir
-    MARGEN_DB: 6,         // la voz cercana tiene que estar X dB por encima del nivel alto del fondo (tele, otras voces)
+    MARGEN_DB: 10,        // v1.1 (antes 6): la voz cercana tiene que estar X dB por encima del nivel alto del fondo (tele, otras voces)
     PERCENTIL: 90,        // "nivel alto del fondo" = percentil 90 del nivel cuando la compuerta está cerrada
     VENTANA_S: 4,         // segundos de historia del fondo
     MAX_ABIERTA_S: 8,     // si queda abierta más de esto, el fondo se sigue midiendo igual (evita que se trabe abierta)
     MIN_DB: -55,          // nada por debajo de esto se considera voz cercana
     RETARDO_MS: 100,      // demora del audio para decidir antes de dejarlo pasar (no se come el comienzo de las palabras)
     SOSTEN_MS: 400,       // la compuerta queda abierta este tiempo después de la última voz cercana
-    CERRADO: 0.03,        // volumen con la compuerta cerrada (-30 dB, no silencio total)
+    CERRADO: 0,           // v1.1 (antes 0.03 = -30 dB): con la compuerta cerrada no pasa nada; la tele bajada igual disparaba el barge-in
     RUIDO_ALTO_DB: -32,   // nivel alto del fondo por encima de esto durante 3 s = aviso en pantalla
-    VERSION: 'v1'
+    VERSION: 'v1.1'
   };
 
   // ---------- interruptor ----------
@@ -45,6 +45,7 @@
     else {
       if (qs.get('margen') !== null && !isNaN(+qs.get('margen'))) aj.MARGEN_DB = +qs.get('margen');
       if (qs.get('agc') === '1' || qs.get('agc') === '0') aj.AGC = qs.get('agc') === '1';
+      if (qs.get('cerrado') !== null && !isNaN(+qs.get('cerrado'))) aj.CERRADO = Math.min(1, Math.max(0, +qs.get('cerrado')));
       if (qs.get('sosten') !== null && !isNaN(+qs.get('sosten'))) aj.SOSTEN_MS = +qs.get('sosten');
     }
     try { localStorage.setItem('filtroVozAjustes', JSON.stringify(aj)); } catch (_) {}
@@ -122,7 +123,7 @@
     uiCrear(); if (!ui) return; ui.style.display = '';
     if (estado.ruidoAlto) { ui.style.background = '#8a4b00'; uiTxt.textContent = 'Hay mucho ruido de fondo. Hablá cerca del micrófono o, si podés, buscá un lugar más tranquilo.'; }
     else { ui.style.background = '#0f2340'; uiTxt.textContent = 'Filtro de voz activo' + (estado.vad === 'ok' ? '' : ' (solo por volumen)'); }
-    if (uiDbg) uiDbg.textContent = 'nivel ' + fmt(estado.env) + ' dB · sala ' + fmt(estado.piso) + ' dB · voz ' + (estado.prob || 0).toFixed(2) + ' · ' + (estado.abierta ? 'ABIERTA' : 'cerrada') + ' · VAD ' + estado.vad + ' · margen ' + CFG.MARGEN_DB + ' · ' + CFG.VERSION;
+    if (uiDbg) uiDbg.textContent = 'nivel ' + fmt(estado.env) + ' dB · sala ' + fmt(estado.piso) + ' dB · voz ' + (estado.prob || 0).toFixed(2) + ' · ' + (estado.abierta ? 'ABIERTA' : 'cerrada') + ' · VAD ' + estado.vad + ' · margen ' + CFG.MARGEN_DB + ' · cerrado ' + CFG.CERRADO + ' · ' + CFG.VERSION;
   }
   function fmt(v) { return v === null || v === undefined ? '–' : Math.round(v); }
 
