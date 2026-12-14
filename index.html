@@ -34,6 +34,7 @@
   /* v60: menú de 3 rayas al lado de Banca Online (herramientas de la demo, se abren en otra pestaña) */
   #nav a{white-space:nowrap}
   @media (min-width:761px) and (max-width:1440px){#nav{gap:22px}}
+  @media (min-width:761px){#nav{flex:1;margin-left:48px}#nav > a:first-child{margin-left:auto}#nav > a:nth-child(4){margin-right:auto}}   /* v65: Cuentas y tarjetas · Seguros · Cómo funciona · Ayuda centrados entre el logo y los botones de la derecha */
   .mas{position:relative;flex:0 0 auto;margin-left:-8px}
   .mas-btn{width:42px;height:42px;border:1px solid rgba(255,255,255,.35);border-radius:4px;background:none;color:#fff;font-size:20px;line-height:1;cursor:pointer}
   .mas-btn:hover{border-color:#fff}
@@ -448,7 +449,7 @@
 </head>
 <body>
 
-<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v64</span></div>
+<div class="strip"><b>Banco &amp; Seguros Belltech</b> · Demo de Belltech powered by NiCE · "Banco &amp; Seguros Belltech" es una entidad ficticia. No ingreses datos reales. <span id="verPagina" style="opacity:.7">v65</span></div>
 
 <header><div class="wrap">
   <a class="logo" href="#inicio" aria-label="Belltech powered by NiCE"><img src="assets/logo_blanco.png" alt="Belltech"><span class="pw">powered by <img src="assets/nice.png" alt="NiCE"></span></a>
