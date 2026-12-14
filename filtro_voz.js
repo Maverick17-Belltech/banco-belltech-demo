@@ -1,4 +1,4 @@
-/* filtro_voz.js v2.0 (11-12-2026, umbrales 0,40 / corto 0,25 como el proxy; v1.1 11-12-2026; v1 10-12-2026) · Demo Belltech Banca & Seguros
+/* filtro_voz.js v2.1 (14-12-2026: &admin=1 manda la conversación a la pantalla de administrador local; v2.0 11-12-2026, umbrales 0,40 / corto 0,25 como el proxy; v1.1 11-12-2026; v1 10-12-2026) · Demo Belltech Banca & Seguros
    Filtro de voz para Click to Call, gratis y dentro del navegador.
    Se carga ANTES de webRTCWidget.js. Intercepta getUserMedia({audio}) (sin video) y le entrega al widget
    el micrófono procesado:
@@ -10,6 +10,9 @@
         y deja pasar solo esa voz. La primera vez pide grabar 20 s de voz (queda guardado en este navegador).
         El audio sale con una demora (?espera=, por defecto 1200 ms) para decidir antes de dejarlo pasar.
         Sin ?filtro=voz el filtro funciona EXACTAMENTE igual que la v1.1.
+     5) v2.1 – SOLO CON ?filtro=voz&admin=1: manda cada tramo de voz (tuyo, del fondo y la voz de la asistente) al servidor
+        local del proxy (http://127.0.0.1:8787, solo esa dirección) para verlo escrito en http://127.0.0.1:8787/admin.
+        Sin &admin=1 no se manda nada a ningún lado.
    Interruptor en la dirección: ?filtro=off · ?filtro=on · ?filtro=debug (se recuerdan en el navegador)
                                 ?filtro=voz (solo en esta pestaña; con &espera=ms, &umbral=0.40, &umbralcorto=0.25, &inicio=pasa)
    Si algo falla, devuelve el micrófono normal (o el filtro v1.1): la llamada nunca se corta por el filtro. */
@@ -43,7 +46,8 @@
     VOZ_UMBRAL: 0.40,     // umbral con 1,6 s de voz (igual que SPEAKER_THRESHOLD del proxy); null = el que se calcula al grabar el perfil
     VOZ_UMBRAL_CORTO: 0.25, // umbral cuando hay menos de 1,6 s de voz ("sí", "dale"; igual que SPEAKER_THRESHOLD_SHORT del proxy)
     INICIO_PASA: false,   // true (&inicio=pasa): mientras no se sabe de quién es la voz, se deja pasar
-    VERSION: 'v2.0'
+    ADMIN: false,         // v2.1: &admin=1 → pantalla de administrador local (solo 127.0.0.1:8787)
+    VERSION: 'v2.1'
   };
 
   // ---------- interruptor ----------
@@ -84,12 +88,13 @@
       if (qv.get('umbral') === 'auto') av.VOZ_UMBRAL = null;
       if (qv.get('umbralcorto') !== null && !isNaN(+qv.get('umbralcorto'))) av.VOZ_UMBRAL_CORTO = +qv.get('umbralcorto');
       if (qv.get('inicio') === 'pasa' || qv.get('inicio') === 'corta') av.INICIO_PASA = qv.get('inicio') === 'pasa';
+      if (qv.get('admin') === '1' || qv.get('admin') === '0') av.ADMIN = qv.get('admin') === '1';
       try { sessionStorage.setItem('filtroVozAjustesVoz', JSON.stringify(av)); } catch (_) {}
       Object.keys(av).forEach(function (k) { if (k in CFG) CFG[k] = av[k]; });
     } catch (_) {}
   }
   var estado = { modo: modo, vad: 'sin cargar', llamada: false, env: null, piso: null, abierta: false, prob: 0, ruidoAlto: false, error: null,
-                 voz: CFG.VOZ ? 'sin cargar' : null, sim: null, spk: -1 };
+                 voz: CFG.VOZ ? 'sin cargar' : null, sim: null, spk: -1, admin: (CFG.VOZ && CFG.ADMIN) ? 'esperando' : null };
   window.filtroVoz = { cfg: CFG, estado: estado };
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
 
@@ -156,6 +161,74 @@
   function normalizar(v) { var n = 0, i; for (i = 0; i < v.length; i++) n += v[i] * v[i]; n = Math.sqrt(n) || 1; var o = new Float32Array(v.length); for (i = 0; i < v.length; i++) o[i] = v[i] / n; return o; }
   function coseno(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
 
+  // ---------- v2.1: pantalla de administrador (solo ?filtro=voz&admin=1) ----------
+  // Manda tramos de audio (16 kHz) con su etiqueta al servidor local del proxy, que los pasa a texto y los muestra en /admin.
+  // Destino fijo: la PC de quien usa la demo (127.0.0.1:8787). No se puede cambiar desde el link.
+  var ADMIN_URL = 'http://127.0.0.1:8787';
+  var admin = null;
+  if (CFG.VOZ && CFG.ADMIN) {
+    admin = (function () {
+      var sesion = Math.random().toString(36).slice(2, 10);
+      function b64(i16) {
+        var u8 = new Uint8Array(i16.buffer, i16.byteOffset, i16.byteLength), s = '', i;
+        for (i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(s);
+      }
+      function post(obj) {
+        obj.sesion = sesion;
+        var op = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj), mode: 'cors' };
+        try { op.targetAddressSpace = 'loopback'; } catch (_) {}
+        return fetch(ADMIN_URL + '/admin/tramo', op).then(function (r) { estado.admin = r.ok ? 'ok' : 'HTTP ' + r.status; })
+          .catch(function () { estado.admin = 'sin conexión (¿python server.py?)'; });
+      }
+      function unir(partes) { var n = 0, o = 0; partes.forEach(function (p) { n += p.length; }); var x = new Float32Array(n); partes.forEach(function (p) { x.set(p, o); o += p.length; }); return x; }
+      return {
+        evento: function (texto) { post({ tipo: 'evento', texto: texto, t: Date.now() }); },
+        tramo: function (tipo, partes, extra) {
+          var x = unir(partes); if (x.length < 16000 * 0.35) return;
+          var pcm = new Int16Array(x.length); for (var i = 0; i < x.length; i++) pcm[i] = Math.max(-1, Math.min(1, x[i])) * 32767;
+          post(Object.assign({ tipo: tipo, pcm16: b64(pcm), sr: 16000, dur: +(x.length / 16000).toFixed(2) }, extra || {}));
+        }
+      };
+    })();
+    // La voz de la asistente llega por la llamada (WebRTC): se escucha esa pista para mostrarla escrita.
+    if (window.RTCPeerConnection) {
+      var PCo = window.RTCPeerConnection;
+      var PCn = function (a, b) {
+        var pc = new PCo(a, b);
+        try { pc.addEventListener('track', function (e) { if (e.track && e.track.kind === 'audio') adminRemota(e.track); }); } catch (_) {}
+        return pc;
+      };
+      PCn.prototype = PCo.prototype;
+      try { Object.setPrototypeOf(PCn, PCo); } catch (_) {}
+      window.RTCPeerConnection = PCn;
+    }
+  }
+  var remotasVistas = [];
+  function adminRemota(track) {
+    if (!admin || remotasVistas.indexOf(track.id) >= 0) return;
+    remotasVistas.push(track.id);
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+      var url = URL.createObjectURL(new Blob([REC], { type: 'application/javascript' }));
+      ctx.audioWorklet.addModule(url).then(function () {
+        if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+        var src = ctx.createMediaStreamSource(new MediaStream([track])), nodo = new AudioWorkletNode(ctx, 'filtro-voz-rec');
+        var mudo = ctx.createGain(); mudo.gain.value = 0; src.connect(nodo); nodo.connect(mudo); mudo.connect(ctx.destination);
+        var partes = [], t0 = 0, sil = 0, habla = false;
+        function fin() { if (partes.length) admin.tramo('asistente', partes, { t: t0 }); partes = []; habla = false; sil = 0; }
+        nodo.port.onmessage = function (e) {
+          var x = e.data, en = 0; for (var i = 0; i < x.length; i++) en += x[i] * x[i];
+          var db = 10 * Math.log10(en / x.length + 1e-12);
+          if (db > -50) { if (!habla) { habla = true; t0 = Date.now() - 100; } sil = 0; partes.push(x); }
+          else if (habla) { partes.push(x); sil += 0.1; if (sil >= 0.9) fin(); }
+          if (habla && partes.length >= 120) { fin(); }
+        };
+        track.addEventListener('ended', function () { fin(); try { ctx.close(); } catch (_) {} });
+      }).catch(function () {});
+    } catch (_) {}
+  }
+
   // ---------- procesador de audio (AudioWorklet) ----------
   // v2.0: en modo voz (c.VOZ) el audio sale con demora ESPERA_MS, la decisión de la compuerta viaja con el audio
   //       y además se exige que la voz sea la del perfil (this.spk: 1 = tuya, 0 = otra, -1 = todavía no se sabe).
@@ -220,7 +293,7 @@
       else { uiSpk.textContent = 'Escuchando…'; uiSpk.style.color = '#cfd8e3'; }
     }
     if (uiDbg) uiDbg.textContent = 'nivel ' + fmt(estado.env) + ' dB · sala ' + fmt(estado.piso) + ' dB · voz ' + (estado.prob || 0).toFixed(2) + ' · ' + (estado.abierta ? 'ABIERTA' : 'cerrada') + ' · VAD ' + estado.vad + ' · margen ' + CFG.MARGEN_DB + ' · cerrado ' + CFG.CERRADO +
-      (CFG.VOZ ? ' · huella ' + estado.voz + ' · umbral ' + (umbralLlamada === null ? '–' : umbralLlamada.toFixed(2) + ' / corto ' + CFG.VOZ_UMBRAL_CORTO.toFixed(2)) + ' · espera ' + CFG.ESPERA_MS + ' ms' + (CFG.INICIO_PASA ? ' · inicio pasa' : '') : '') + ' · ' + CFG.VERSION;
+      (CFG.VOZ ? ' · huella ' + estado.voz + ' · umbral ' + (umbralLlamada === null ? '–' : umbralLlamada.toFixed(2) + ' / corto ' + CFG.VOZ_UMBRAL_CORTO.toFixed(2)) + ' · espera ' + CFG.ESPERA_MS + ' ms' + (CFG.INICIO_PASA ? ' · inicio pasa' : '') + (admin ? ' · admin ' + estado.admin : '') : '') + ' · ' + CFG.VERSION;
   }
   function fmt(v) { return v === null || v === undefined ? '–' : Math.round(v); }
   var perfilLlamada = null, umbralLlamada = null;
@@ -265,6 +338,7 @@
         try { nodo.port.close(); } catch (_) {}
         ctx.close().catch(function () {});
         estado.llamada = false; estado.ruidoAlto = false; uiPintar(); perfilPintar();
+        if (admin && perfilLlamada) { try { adminFlush(); } catch (_) {} admin.evento('Llamada terminada'); }
       }
       var stopOrig = pista.stop.bind(pista);
       pista.stop = function () { stopOrig(); cerrar(); };
@@ -280,11 +354,39 @@
       var vozCuadros = [], vozNuevas = 0, vozSilencio = 0, vozOcupado = false, motor = null;
       var VMAX = Math.round(CFG.VOZ_VENTANA_S * 16000 / 512), VMIN = Math.round(CFG.VOZ_MIN_S * 16000), VCADA = Math.round(CFG.VOZ_CADA_S * 16000);
       if (perfilLlamada) cargarMotorVoz().then(function (m) { motor = m; }).catch(function () {});
-      function fijarSpk(v) { if (estado.spk !== v) { estado.spk = v; try { nodo.port.postMessage({ spk: v }); } catch (_) {} } }
+      function fijarSpk(v) { if (estado.spk !== v) { estado.spk = v; try { nodo.port.postMessage({ spk: v }); } catch (_) {} } adminDecision(v); }
+      // v2.1: tramos para la pantalla de administrador (tuyo / otra voz / voz baja descartada por volumen)
+      var aTr = null, aBajo = null, aBajoSil = 0;
+      function adminFlush() {
+        if (!admin || !aTr) { aTr = null; return; }
+        var lab = aTr.lab, tipo = lab === 1 ? 'vos' : 'fondo';
+        admin.tramo(tipo, aTr.f, { t: aTr.t, sim: aTr.sim === null ? null : +aTr.sim.toFixed(2), motivo: lab === 1 ? '' : (lab === 0 ? 'otra voz' : 'muy corta para reconocerla') });
+        aTr = null;
+      }
+      function adminDecision(v) {
+        if (!admin || !aTr || v === -1) return;
+        if (aTr.lab !== -1 && aTr.lab !== v) { var t = Date.now(); adminFlush(); aTr = { t: t, f: [], lab: v, sim: estado.sim }; }
+        else { aTr.lab = v; aTr.sim = estado.sim; }
+      }
+      function adminCuadro(d) {
+        if (!admin) return;
+        if (d.cand) {
+          if (!aTr) aTr = { t: Date.now() - 32, f: [], lab: -1, sim: null };
+          aTr.f.push(d.frame); if (aTr.lab !== -1) aTr.sim = estado.sim;
+          if (aTr.f.length >= 300) { var lab = aTr.lab, sim = aTr.sim; adminFlush(); aTr = { t: Date.now(), f: [], lab: lab, sim: sim }; }
+        } else if (estado.prob >= 0.6) {
+          if (!aBajo) aBajo = { t: Date.now() - 32, f: [] };
+          aBajo.f.push(d.frame); aBajoSil = 0;
+          if (aBajo.f.length >= 250) { admin.tramo('fondo', aBajo.f, { t: aBajo.t, sim: null, motivo: 'volumen bajo (no llega al filtro de voz)' }); aBajo = null; }
+        } else if (aBajo) {
+          aBajoSil += 512; aBajo.f.push(d.frame);
+          if (aBajoSil >= 16000) { admin.tramo('fondo', aBajo.f, { t: aBajo.t, sim: null, motivo: 'volumen bajo (no llega al filtro de voz)' }); aBajo = null; aBajoSil = 0; }
+        }
+      }
       function vozCuadro(d) {
         if (!perfilLlamada) return;
         if (d.cand) { vozCuadros.push(d.frame); if (vozCuadros.length > VMAX) vozCuadros.shift(); vozNuevas += 512; vozSilencio = 0; }
-        else { vozSilencio += 512; if (vozSilencio >= CFG.VOZ_RESET_S * 16000 && (vozCuadros.length || estado.spk !== -1)) { vozCuadros = []; vozNuevas = 0; fijarSpk(-1); estado.sim = null; } }
+        else { vozSilencio += 512; if (vozSilencio >= CFG.VOZ_RESET_S * 16000 && (vozCuadros.length || estado.spk !== -1)) { vozCuadros = []; vozNuevas = 0; adminFlush(); fijarSpk(-1); estado.sim = null; } }
         var total = vozCuadros.length * 512;
         var primera = estado.spk === -1 && total >= VMIN, otra = estado.spk !== -1 && vozNuevas >= VCADA;
         if (!motor || vozOcupado || !(primera || otra)) return;
@@ -301,7 +403,7 @@
       nodo.port.onmessage = function (ev) {
         var d = ev.data;
         if (d.frame) {
-          vozCuadro(d);
+          vozCuadro(d); if (perfilLlamada) adminCuadro(d);
           if (!ses || ocupado) return;   // si un cuadro llega mientras procesamos el anterior, se saltea (no se acumula demora)
           ocupado = true;
           var fr = new Float32Array(CFG.VAD_CTX + 512); fr.set(ctxPrev, 0); fr.set(d.frame, CFG.VAD_CTX);
@@ -318,6 +420,7 @@
         uiPintar();
       };
       estado.spk = -1; estado.sim = null;
+      if (admin && perfilLlamada) admin.evento('Llamada iniciada');
       estado.llamada = true; estado.error = null; uiPintar(); perfilPintar();
       return salida;
     });
