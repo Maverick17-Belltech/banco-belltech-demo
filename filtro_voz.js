@@ -1,4 +1,4 @@
-/* filtro_voz.js v2.1 (14-12-2026: &admin=1 manda la conversación a la pantalla de administrador local; v2.0 11-12-2026, umbrales 0,40 / corto 0,25 como el proxy; v1.1 11-12-2026; v1 10-12-2026) · Demo Belltech Banca & Seguros
+/* filtro_voz.js v2.2 (15-12-2026: el cartel y el panel suben a 80 px para no tapar el botón "Autorizar operación"; v2.1 14-12-2026: &admin=1 manda la conversación a la pantalla de administrador local; v2.0 11-12-2026, umbrales 0,40 / corto 0,25 como el proxy; v1.1 11-12-2026; v1 10-12-2026) · Demo Belltech Banca & Seguros
    Filtro de voz para Click to Call, gratis y dentro del navegador.
    Se carga ANTES de webRTCWidget.js. Intercepta getUserMedia({audio}) (sin video) y le entrega al widget
    el micrófono procesado:
@@ -47,7 +47,7 @@
     VOZ_UMBRAL_CORTO: 0.25, // umbral cuando hay menos de 1,6 s de voz ("sí", "dale"; igual que SPEAKER_THRESHOLD_SHORT del proxy)
     INICIO_PASA: false,   // true (&inicio=pasa): mientras no se sabe de quién es la voz, se deja pasar
     ADMIN: false,         // v2.1: &admin=1 → pantalla de administrador local (solo 127.0.0.1:8787)
-    VERSION: 'v2.1'
+    VERSION: 'v2.2'
   };
 
   // ---------- interruptor ----------
@@ -275,7 +275,7 @@
     if (ui || !document.body) return;
     ui = document.createElement('div');
     ui.id = 'filtroVozUi';
-    ui.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483646;max-width:min(360px,calc(100vw - 32px));font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f2340;color:#fff;border-radius:10px;padding:8px 12px;box-shadow:0 4px 16px rgba(0,0,0,.25);pointer-events:none';
+    ui.style.cssText = 'position:fixed;left:16px;bottom:80px;z-index:2147483646;max-width:min(360px,calc(100vw - 32px));font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f2340;color:#fff;border-radius:10px;padding:8px 12px;box-shadow:0 4px 16px rgba(0,0,0,.25);pointer-events:none';
     uiTxt = document.createElement('div'); ui.appendChild(uiTxt);
     if (CFG.VOZ) { uiSpk = document.createElement('div'); uiSpk.style.cssText = 'font-weight:700;font-size:15px;margin-top:4px'; ui.appendChild(uiSpk); }
     if (modo === 'debug' || modo === 'voz') { uiDbg = document.createElement('div'); uiDbg.style.cssText = 'font:11px/1.3 ui-monospace,Consolas,monospace;opacity:.85;margin-top:4px'; ui.appendChild(uiDbg); }
@@ -435,7 +435,7 @@
     if (!CFG.VOZ || !document.body) return;
     if (!pan) {
       pan = document.createElement('div'); pan.id = 'filtroVozPerfil';
-      pan.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483645;width:min(380px,calc(100vw - 32px));font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff;color:#1d2430;border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.28);border-top:4px solid #FF6418';
+      pan.style.cssText = 'position:fixed;left:16px;bottom:80px;z-index:2147483645;width:min(380px,calc(100vw - 32px));font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff;color:#1d2430;border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.28);border-top:4px solid #FF6418';
       document.body.appendChild(pan);
     }
     if (estado.llamada || grabando) { if (!grabando) pan.style.display = 'none'; return; }
