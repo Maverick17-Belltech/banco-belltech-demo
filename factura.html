@@ -67,6 +67,33 @@
   .g-small{font-size:12.5px;line-height:1.5;color:var(--ink)} .g-info{background:#e6eaf3;padding:10px 12px;font-size:12.5px;line-height:1.5}
   .g-conc div{display:flex;justify-content:space-between;font-size:12.5px;padding:2px 0} .g-conc b{font-weight:700}
   .g-final{display:flex;justify-content:space-between;align-items:center;background:#bfe6f4;padding:8px 16px;font:800 20px "Open Sans",Arial,sans-serif;margin-top:16px}
+  /* v7: impuesto inmobiliario (Rentas del Plata, organismo ficticio) */
+  .i-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:8px solid var(--c);padding-bottom:10px}
+  .i-tit small{display:block;font:600 16px "Open Sans",Arial,sans-serif;color:#7a838d}
+  .i-tit b{display:block;font:800 40px "Open Sans",Arial,sans-serif;color:#6f7780;letter-spacing:-.5px;line-height:1.05}
+  .i-org{display:flex;gap:10px;align-items:center;text-align:right}
+  .i-org .sig{width:54px;height:54px;border-radius:10px;background:var(--c);color:#fff;display:flex;align-items:center;justify-content:center;font:800 20px "Open Sans",Arial,sans-serif}
+  .i-org b{display:block;font:800 24px "Open Sans",Arial,sans-serif;color:var(--c);line-height:1}
+  .i-org span{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.3px;text-transform:uppercase;margin-top:3px}
+  .i-row{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:16px}
+  .i-box{border:1.5px solid var(--c);border-radius:10px;padding:10px 14px}
+  .i-tit2{font:700 15px "Open Sans",Arial,sans-serif}
+  .i-kv{display:grid;grid-template-columns:auto 1fr;border:1.5px solid var(--c);border-radius:10px;overflow:hidden;margin-bottom:8px}
+  .i-kv span{padding:9px 14px;font:600 15px "Open Sans",Arial,sans-serif;border-right:1.5px solid var(--c);background:#f3f8f8}
+  .i-kv b{padding:9px 14px;font:800 17px "Open Sans",Arial,sans-serif;text-align:right}
+  .i-kv.uno{grid-template-columns:1fr} .i-kv.uno b{text-align:center}
+  .i-sep{height:6px;background:var(--c);margin:16px 0 12px}
+  .i-cols{display:grid;grid-template-columns:1.1fr 1fr;gap:22px}
+  .i-cols h3{font-size:14px}
+  .i-dat{font-size:12.5px;line-height:1.55}
+  .i-dat .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 10px}
+  .i-imp div{display:flex;justify-content:space-between;font-size:12.5px;padding:2px 0}
+  .i-imp .tot{font-weight:800;border-top:1px solid var(--ink);margin-top:4px;padding-top:5px;font-size:13.5px}
+  .i-lin{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
+  .i-gen{border:3px solid var(--c2);padding:10px 14px;margin-top:6px;font-size:12px;line-height:1.55;text-transform:uppercase;max-width:430px}
+  .i-pago{margin-top:22px;border-top:2px dashed #9aa3ad;padding-top:12px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+  .i-pago .t{font-size:13.5px;line-height:1.6}
+  @media (max-width:640px){ .i-row,.i-cols{grid-template-columns:1fr} .i-top{flex-direction:column;align-items:flex-start} .i-org{text-align:left} .i-pago{grid-template-columns:1fr} }
   @media (max-width:640px){ .g-top,.g-cli,.g-cols,.g-total{grid-template-columns:1fr} .g-brand{text-align:left} }
   @media (max-width:640px){ .grid{grid-template-columns:1fr} .cab{flex-direction:column} .cab .der{text-align:left} .talon{grid-template-columns:1fr} }
   @media print{ body{background:#fff} .pie{display:none} .hoja{box-shadow:none} }
@@ -75,11 +102,13 @@
 <body>
 <main>
   <div id="cont" class="msg">Cargando la factura…</div>
-  <p class="pie">Factura FICTICIA de demostración: la empresa, los datos y los montos son inventados. Escaneá el QR o el código de barras desde Mi cuenta → Servicios a pagar → Escanear factura. <span style="opacity:.7">factura v6</span></p>
+  <p class="pie">Factura FICTICIA de demostración: la empresa u organismo, los datos y los montos son inventados. Escaneá el QR o el código de barras desde Mi cuenta → Servicios a pagar → Escanear factura, o desde el chat. <span style="opacity:.7">factura v7</span></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 <script>
+// factura v7 (worker v1.18): impuesto inmobiliario de Rentas del Plata (organismo FICTICIO). Es una factura "externa": no figura en Mi cuenta,
+//   se genera desde /admin del Worker y se paga escaneando el QR / código de barras (chat o llamada) o dictando el código de pago.
 // factura v4: el gas (GasNova) usa formato de liquidación bimestral de gas: número de cliente destacado, banda TOTAL A PAGAR con QR,
 //   estado de cuenta, detalle de consumo con lecturas del medidor, gráfico en m³, detalle de conceptos y código de barras abajo.
 // factura v3 (API v6.55) – factura de servicio con formato de liquidación real (empresa ficticia): total y vencimientos,
@@ -89,10 +118,52 @@ const API = (window.DEMO_CONFIG || {}).BYS_API_URL, cod = new URLSearchParams(lo
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pesos = n => '$ ' + Number(n || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const RUBRO = { luz: { c: '#1f5fa8', c2: '#7cc242', u: 'kWh', ini: 'ES', act: 'Consumo eléctrico' }, gas: { c: '#d9620f', c2: '#f6b26b', u: 'm³', ini: 'GN', act: 'Consumo de gas' },
-  agua: { c: '#0b8a8a', c2: '#8fd3cf', u: 'm³', ini: 'AP', act: 'Servicio de agua' }, 'internet y celular': { c: '#5b3fa8', c2: '#b9a8e6', u: 'GB', ini: 'CT', act: 'Uso de datos' } };
+  agua: { c: '#0b8a8a', c2: '#8fd3cf', u: 'm³', ini: 'AP', act: 'Servicio de agua' }, 'internet y celular': { c: '#5b3fa8', c2: '#b9a8e6', u: 'GB', ini: 'CT', act: 'Uso de datos' },
+  'impuesto inmobiliario': { c: '#127a80', c2: '#f08a24', u: '', ini: 'RP', act: 'Impuesto inmobiliario' } };   // v7
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 function fecha(s, dias) { const m = String(s || '').match(/(\d{1,2})-(\d{1,2})-(\d{4})/); const d = m ? new Date(+m[3], +m[2] - 1, +m[1]) : new Date(); d.setDate(d.getDate() + (dias || 0)); return d; }
 const dd = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+// v7: impuesto inmobiliario (organismo ficticio, diseño propio de la demo)
+function inmoHtml(f, x) {
+  const { vto, emis, total, h } = x, n = v => pesos(v).replace('$ ', '$ ');
+  const orig = Math.round(total / 0.8628 * 100) / 100, bonif = Math.round(orig * 0.15 * 100) / 100, fondo = Math.round((total - orig + bonif) * 100) / 100;
+  const valFiscal = 300000 + (h % 400000), base = valFiscal * 11 + (h % 9000);
+  const terreno = 120 + (h % 480), edif = 60 + ((h >> 5) % 160);
+  const cpe = String(f.id).replace(/\D/g, '');   // código de pago electrónico = los 6 dígitos de la factura (se puede dictar en la llamada)
+  const org = esc(f.empresa || 'Rentas del Plata');
+  return (f.estado === 'pagada' ? '<div class="sello">PAGADA</div>' : '') +
+    '<div class="i-top"><div class="i-tit"><small>Impuesto</small><b>Inmobiliario</b></div>' +
+      '<div class="i-org"><div><b>' + org + '</b><span>Organismo ficticio de demostración</span></div><div class="sig">RP</div></div></div>' +
+    '<div class="i-row"><div>' +
+        '<div class="i-box" style="min-height:92px"><div class="i-tit2">Contribuyente</div><div class="i-dat">' + (f.titular ? esc(f.titular) + '<br>' : '') + 'Domicilio fiscal según padrón (demo)</div></div>' +
+        '<div class="i-kv" style="margin-top:10px"><span>Partida N°</span><b>' + esc(f.cliente_nro_completo || f.cliente_nro) + '</b></div>' +
+      '</div><div>' +
+        '<div class="i-kv"><span>Vencimiento:</span><b>' + dd(vto) + '</b></div>' +
+        '<div class="i-kv uno"><b>' + esc(String(f.periodo || '').toUpperCase()) + '</b></div>' +
+        '<div class="i-kv"><span>A pagar:</span><b>' + n(total) + '</b></div>' +
+      '</div></div>' +
+    '<div class="i-sep"></div>' +
+    '<div class="i-cols"><div><h3>Información de su inmueble</h3><div class="i-dat">' +
+        'Tipo de planta: EDIFICADO<br>Valuación fiscal: ' + n(valFiscal).replace(',00', '') + '<br>' +
+        '<div class="g3"><span>Circunscripción: ' + (1 + h % 9) + '</span><span>Sección: ' + 'ABCDEF'[h % 6] + '</span><span>Chacra: –</span>' +
+        '<span>Quinta: –</span><span>Fracción: –</span><span>Manzana: ' + (10 + h % 60) + '</span>' +
+        '<span>Parcela: ' + (1 + h % 40) + 'A</span><span>Subparcela: ' + (1 + (h >> 3) % 99) + '</span><span></span></div>' +
+        'Sup. terreno: ' + terreno + ' m² · Sup. edificada: ' + edif + ' m²<br>Base imponible: ' + n(base).replace(',00', '') +
+      '</div></div><div class="i-imp">' +
+        '<div><span>Importe original</span><span>' + n(orig) + '</span></div>' +
+        '<div><span>Importe actualizado</span><span>' + n(orig) + '</span></div>' +
+        '<div><span>Bonificaciones</span><span>- ' + n(bonif) + '</span></div>' +
+        '<div><span>Fondo educativo</span><span>' + n(fondo) + '</span></div>' +
+        '<div class="tot"><span>Importe a pagar</span><span>' + n(total) + '</span></div>' +
+        '<div class="i-lin"><span>Próximo vencimiento</span><span>' + dd(new Date(vto.getTime() + 61 * 86400000)) + '</span></div>' +
+        '<div class="i-lin"><span>Código de pago electrónico</span><span>' + cpe + '</span></div>' +
+      '</div></div>' +
+    '<div style="margin-top:16px"><h3>Información general</h3><div class="i-gen">Posee bonificación por pago anual 10,0 %<br>Posee bonificación por buen cumplimiento 5,0 %<br>No incluye títulos ejecutivos<br>Pasado el vencimiento, solicitar su reliquidación</div></div>' +
+    '<div class="i-pago"><div class="t"><h3>Talón para el pago</h3>' + org + ' · Partida ' + esc(f.cliente_nro_completo || f.cliente_nro) + ' · ' + esc(f.periodo) + '<br>Total al vencimiento ' + dd(vto) + ': <b>' + n(total) + '</b><br>Emitida el ' + dd(emis) + ' · Factura ' + esc(f.id) +
+      '<br><span style="color:var(--muted)">Pagala con ' + esc((window.BT_MARCA || {}).asistente || 'la asistente virtual') + ': escaneá el QR desde el chat o la llamada, o dictale el código de pago.</span></div>' +
+      '<div><div class="qrt">Pagá con QR</div><div id="qr"></div></div></div>' +
+    '<svg id="barra"></svg>';
+}
 function gasHtml(f, R, x) {
   const { vto, emis, total, h } = x, nro = '4' + String(h % 100000000).padStart(10, '0');
   const fijo = Math.round(total * 0.22 * 100) / 100, cons = Math.round(total * 0.53 * 100) / 100, imp = Math.round((total - fijo - cons) * 100) / 100;
@@ -138,8 +209,8 @@ function gasHtml(f, R, x) {
     if (!f || !f.ok) { c.textContent = 'No encontramos esta factura.'; return; }
     const R = RUBRO[f.rubro] || RUBRO.luz;
     // v6: nombre sugerido del PDF = iniciales del titular + servicio, ej. SS_LUZ_Factura de servicio (demo)_Banco & Seguros Belltech
-    const RUB = { luz: 'LUZ', gas: 'GAS', agua: 'AGUA', 'internet y celular': 'TELEFONÍA' }[f.rubro] || String(f.rubro || '').toUpperCase();
-    document.title = (f.iniciales ? f.iniciales + '_' : '') + RUB + '_Factura de servicio (demo)_Banco & Seguros Belltech';
+    const RUB = { luz: 'LUZ', gas: 'GAS', agua: 'AGUA', 'internet y celular': 'TELEFONÍA', 'impuesto inmobiliario': 'INMOBILIARIO' }[f.rubro] || String(f.rubro || '').toUpperCase();
+    document.title = (f.iniciales ? f.iniciales + '_' : '') + RUB + (f.rubro === 'impuesto inmobiliario' ? '_Impuesto (demo)_' + (f.empresa || 'Rentas del Plata') : '_Factura de servicio (demo)_Banco & Seguros Belltech');
     document.documentElement.style.setProperty('--c', R.c); document.documentElement.style.setProperty('--c2', R.c2);
     let h = 0; for (const ch of String(f.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const vto = fecha(f.vencimiento), vto2 = fecha(f.vencimiento, 5), emis = fecha(f.vencimiento, -15), ini = fecha(f.vencimiento, -42), fin = fecha(f.vencimiento, -10);
@@ -147,7 +218,8 @@ function gasHtml(f, R, x) {
     const cons = Array.from({ length: 6 }, (_, i) => 60 + ((h >> (i * 2)) % 90)), hoyM = vto.getMonth();
     const max = Math.max.apply(null, cons);
     c.className = 'hoja';
-    if (f.rubro === 'gas') c.innerHTML = gasHtml(f, R, { vto, emis, total, h });   // v4: formato gas
+    if (f.rubro === 'impuesto inmobiliario') c.innerHTML = inmoHtml(f, { vto, emis, total, h });   // v7: impuesto (factura externa)
+    else if (f.rubro === 'gas') c.innerHTML = gasHtml(f, R, { vto, emis, total, h });   // v4: formato gas
     else c.innerHTML =
       (f.estado === 'pagada' ? '<div class="sello">PAGADA</div>' : '') +
       '<div class="cab"><div class="marca"><div class="logo">' + R.ini + '</div><div><b>' + esc(f.empresa) + ' S.A.</b><span>Empresa ficticia de demostración · Servicio de ' + esc(f.rubro) + '</span></div></div>' +
